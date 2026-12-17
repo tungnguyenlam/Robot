@@ -1,0 +1,90 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "hoi4d",
+    "sequence_id": "ZY20210800003-H3-C2-N34-S217-s03-T1",
+    "video_path": "HOI4D_release/ZY20210800003/H3/C2/N34/S217/s03/T1/align_rgb/image.mp4",
+    "fps": 15.0,
+    "num_frames": 300,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 20.0,
+    "intrinsics": [
+      [
+        1079.1932,
+        0.0,
+        952.02573
+      ],
+      [
+        0.0,
+        1082.6064,
+        531.1372
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "has_hand_pose": true,
+    "has_object_pose": true,
+    "has_camera_pose": true,
+    "has_actions": true,
+    "tags": {
+      "rel": "ZY20210800003/H3/C2/N34/S217/s03/T1",
+      "device": "ZY20210800003",
+      "human": "H3",
+      "category": "C2",
+      "category_name": "Mug",
+      "rigid": true,
+      "instance": "N34",
+      "scene": "S217",
+      "layout": "s03",
+      "task": "T1",
+      "hands": [
+        "right"
+      ]
+    },
+    "modalities": [
+      "rgb",
+      "intrinsics",
+      "hand_pose",
+      "object_pose",
+      "object_box",
+      "camera_pose",
+      "actions",
+      "depth",
+      "seg",
+      "scene",
+      "mesh",
+      "contact"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      1079.1932373046875,
+      0.0,
+      952.0257568359375
+    ],
+    [
+      0.0,
+      1082.6064453125,
+      531.13720703125
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

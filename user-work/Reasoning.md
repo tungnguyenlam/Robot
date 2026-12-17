@@ -2,5 +2,16 @@ The project idea orginate from Stablehand, which uses flow matching to recover 4
 
 We want to extend this idea by using the object as an additional signals for the flow matching process, hence this project
 
+Dataset requirements
+- Have Mano pose and object mesh 
 
+Dataset:
+
+
+
+- Ego4d
+
+- HOI4d
+
+- EpicKitchens
 

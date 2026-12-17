@@ -1,0 +1,132 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "hoi4d",
+    "sequence_id": "ZY20210800004-H4-C2-N44-S364-s05-T6",
+    "video_path": "HOI4D_release/ZY20210800004/H4/C2/N44/S364/s05/T6/align_rgb/image.mp4",
+    "fps": 15.0,
+    "num_frames": 300,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 20.0,
+    "intrinsics": [
+      [
+        1077.6836,
+        0.0,
+        960.15287
+      ],
+      [
+        0.0,
+        1074.955,
+        540.33328
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "has_hand_pose": true,
+    "has_object_pose": true,
+    "has_camera_pose": true,
+    "has_actions": true,
+    "tags": {
+      "rel": "ZY20210800004/H4/C2/N44/S364/s05/T6",
+      "device": "ZY20210800004",
+      "human": "H4",
+      "category": "C2",
+      "category_name": "Mug",
+      "rigid": true,
+      "instance": "N44",
+      "scene": "S364",
+      "layout": "s05",
+      "task": "T6",
+      "hands": [
+        "right"
+      ]
+    },
+    "modalities": [
+      "rgb",
+      "intrinsics",
+      "hand_pose",
+      "object_pose",
+      "object_box",
+      "camera_pose",
+      "actions",
+      "depth",
+      "seg",
+      "scene",
+      "mesh",
+      "contact"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "frame_format": null,
+  "K": [
+    [
+      1077.68359375,
+      0.0,
+      960.1528930664062
+    ],
+    [
+      0.0,
+      1074.9549560546875,
+      540.333251953125
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [
+    {
+      "object_id": "1",
+      "label": "Watercup",
+      "mesh_path": "HOI4D_CAD_Model_for_release/rigid/Mug/044.obj"
+    }
+  ],
+  "actions": [
+    {
+      "start_s": 0.0,
+      "end_s": 1.45,
+      "label": "rest",
+      "verb": "rest",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 1.43,
+      "end_s": 3.068,
+      "label": "Reachout",
+      "verb": "reachout",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 3.068,
+      "end_s": 3.692,
+      "label": "Grasp",
+      "verb": "grasp",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 3.672,
+      "end_s": 4.53,
+      "label": "Pickup",
+      "verb": "pickup",
+      "noun": null,
+      "extra": {}
+    }
+  ],
+  "imu_frame": null
+}

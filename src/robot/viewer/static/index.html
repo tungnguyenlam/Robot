@@ -17,6 +17,7 @@
     <!-- ───────── sidebar: dataset summary + sequence browser ───────── -->
     <aside class="sidebar">
       <section id="dataset-card" class="card"></section>
+      <section id="pred-card" class="card pred-card" hidden></section>
       <section class="card browser">
         <input id="search" type="search" placeholder="Search id or tag…" autocomplete="off" />
         <div id="filters" class="filters"></div>
@@ -37,6 +38,14 @@
         <div class="seq-title">
           <h2 id="seq-id"></h2>
           <div id="seq-badges" class="badges"></div>
+        </div>
+        <div class="pred-bar">
+          <label class="small dim" for="pred-select">Prediction run</label>
+          <select id="pred-select" title="Overlay cached evaluation predictions">
+            <option value="">None (GT only)</option>
+          </select>
+          <span id="pred-count" class="badge">0 runs</span>
+          <span id="pred-status" class="dim small mono"></span>
         </div>
 
         <div class="stage-wrap">

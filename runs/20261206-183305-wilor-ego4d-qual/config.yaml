@@ -1,0 +1,4 @@
+split: ego4d_qual
+extractor: wilor
+window_len: 64
+stride: 1

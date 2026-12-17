@@ -1,0 +1,6 @@
+split: epic_qual
+extractor: wilor_stablehand
+checkpoint: arctic
+camera_mode: identity
+window_len: 64
+stride: 2

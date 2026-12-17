@@ -1,0 +1,32 @@
+# Month 2 baseline evaluation and bottleneck-profiling config.
+# Used by scripts/eval_baseline.py and robot.eval.runner.
+_base_: ../data/base.yaml
+name: month2_eval
+
+data:
+  fps: 15
+  modalities: [rgb, mesh, seg]
+  contact_threshold: 0.01
+
+eval:
+  splits_file: configs/data/month2_eval_splits.json
+  split: hoi4d_val          # hoi4d_val | hoi4d_smoke | epic_qual | ego4d_qual
+  extractor: ground_truth   # any key registered in robot.extractors.base.EXTRACTORS
+  extractor_kwargs: {}
+  frame_stride: 1           # subsampling stride over sequence frames (1 = native 15 fps)
+  max_frames: null          # optional cap on frames per sequence (null = full sequence)
+  max_sequences: null       # optional cap on number of sequences
+  load_frames: true         # set false when running annotation-only extractors like ground_truth
+  save_predictions: true    # cache predicted Clips under runs/<run>/predictions/
+  save_prediction_frames: false  # omit RGB JPEGs in cached prediction clips to keep disk usage small
+  use_cache: null           # optional path to an existing predictions dir to skip inference
+  use_mano: true            # use MANO vertices for penetration when MANO params + smplx are available
+  mesh_points: 1024         # surface samples per object mesh for ADD/ADD-S and penetration
+  contact_threshold: 0.01   # m, hand-to-object distance threshold for contact F1
+  worst_k: 5                # number of worst clips to highlight in report.md
+  occlusion_iou_threshold: 0.15
+  camera_motion_buckets:    # linear (m/s) and angular (deg/s) thresholds for profiler stratification
+    low_linear_mps: 0.05
+    high_linear_mps: 0.20
+    low_angular_dps: 5.0
+    high_angular_dps: 20.0

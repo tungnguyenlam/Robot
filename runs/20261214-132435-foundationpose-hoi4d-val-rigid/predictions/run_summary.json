@@ -1,0 +1,249 @@
+{
+  "mode": "foundationpose",
+  "split": "hoi4d_val",
+  "dataset": "hoi4d",
+  "num_sequences": 30,
+  "elapsed_s": 567.77,
+  "results": [
+    {
+      "sequence_id": "ZY20210800004-H4-C1-N41-S240-s01-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.8,
+      "out_dir": "hoi4d/ZY20210800004-H4-C1-N41-S240-s01-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C1-N24-S100-s01-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 17.27,
+      "out_dir": "hoi4d/ZY20210800001-H1-C1-N24-S100-s01-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C1-N32-S88-s01-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.56,
+      "out_dir": "hoi4d/ZY20210800002-H2-C1-N32-S88-s01-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800003-H3-C1-N48-S83-s05-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.98,
+      "out_dir": "hoi4d/ZY20210800003-H3-C1-N48-S83-s05-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C1-N21-S99-s04-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 17.88,
+      "out_dir": "hoi4d/ZY20210800001-H1-C1-N21-S99-s04-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C2-N39-S30-s05-T3",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.96,
+      "out_dir": "hoi4d/ZY20210800002-H2-C2-N39-S30-s05-T3/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C2-N40-S213-s05-T5",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 17.81,
+      "out_dir": "hoi4d/ZY20210800001-H1-C2-N40-S213-s05-T5/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800004-H4-C2-N44-S364-s05-T6",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.65,
+      "out_dir": "hoi4d/ZY20210800004-H4-C2-N44-S364-s05-T6/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800003-H3-C2-N34-S217-s03-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.61,
+      "out_dir": "hoi4d/ZY20210800003-H3-C2-N34-S217-s03-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C2-N28-S92-s03-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.78,
+      "out_dir": "hoi4d/ZY20210800001-H1-C2-N28-S92-s03-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C5-N29-S263-s05-T4",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.62,
+      "out_dir": "hoi4d/ZY20210800002-H2-C5-N29-S263-s05-T4/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800004-H4-C5-N23-S109-s04-T5",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.19,
+      "out_dir": "hoi4d/ZY20210800004-H4-C5-N23-S109-s04-T5/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C5-N46-S57-s05-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.63,
+      "out_dir": "hoi4d/ZY20210800001-H1-C5-N46-S57-s05-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C5-N39-S268-s05-T6",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.81,
+      "out_dir": "hoi4d/ZY20210800002-H2-C5-N39-S268-s05-T6/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C5-N20-S255-s05-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 17.79,
+      "out_dir": "hoi4d/ZY20210800002-H2-C5-N20-S255-s05-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C7-N44-S278-s04-T4",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.68,
+      "out_dir": "hoi4d/ZY20210800001-H1-C7-N44-S278-s04-T4/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C7-N16-S64-s03-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.81,
+      "out_dir": "hoi4d/ZY20210800002-H2-C7-N16-S64-s03-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800004-H4-C7-N15-S56-s02-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.0,
+      "out_dir": "hoi4d/ZY20210800004-H4-C7-N15-S56-s02-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C7-N31-S278-s01-T4",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.88,
+      "out_dir": "hoi4d/ZY20210800001-H1-C7-N31-S278-s01-T4/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C7-N20-S270-s05-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.27,
+      "out_dir": "hoi4d/ZY20210800001-H1-C7-N20-S270-s05-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800004-H4-C12-N27-S235-s01-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.11,
+      "out_dir": "hoi4d/ZY20210800004-H4-C12-N27-S235-s01-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800003-H3-C12-N18-S206-s05-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.39,
+      "out_dir": "hoi4d/ZY20210800003-H3-C12-N18-S206-s05-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C12-N26-S157-s02-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.71,
+      "out_dir": "hoi4d/ZY20210800002-H2-C12-N26-S157-s02-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C12-N27-S165-s01-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.3,
+      "out_dir": "hoi4d/ZY20210800001-H1-C12-N27-S165-s01-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C12-N11-S196-s03-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.06,
+      "out_dir": "hoi4d/ZY20210800002-H2-C12-N11-S196-s03-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800003-H3-C13-N31-S200-s02-T2",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.86,
+      "out_dir": "hoi4d/ZY20210800003-H3-C13-N31-S200-s02-T2/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800004-H4-C13-N33-S184-s02-T4",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.36,
+      "out_dir": "hoi4d/ZY20210800004-H4-C13-N33-S184-s02-T4/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C13-N24-S136-s01-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 19.23,
+      "out_dir": "hoi4d/ZY20210800001-H1-C13-N24-S136-s01-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800002-H2-C13-N11-S124-s03-T1",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.84,
+      "out_dir": "hoi4d/ZY20210800002-H2-C13-N11-S124-s03-T1/0000000"
+    },
+    {
+      "sequence_id": "ZY20210800001-H1-C13-N15-S179-s04-T4",
+      "status": "ok",
+      "num_frames": 64,
+      "valid_frames": 64,
+      "elapsed_s": 18.56,
+      "out_dir": "hoi4d/ZY20210800001-H1-C13-N15-S179-s04-T4/0000000"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ Run on amdserver, where the data lives:   robot viewer --host 0.0.0.0 --port 876
 from __future__ import annotations
 
 import io
+import json
 import math
 import mimetypes
 import threading
@@ -30,13 +31,84 @@ from robot.data.geometry import BOX_EDGES, box_corners, project, transform_point
 from robot.data.index import SequenceIndex, index_path
 from robot.data.loader import EgoLoader, frame_indices_at
 from robot.data.schema import (CONTACT_NA, CONTACT_NONE, CONTACT_UNSEGMENTED, CONTACT_UNSURE, HAND_PARENTS,
-                                  HAND_SIDES)
+                                  HAND_SIDES, Clip)
 from robot.data.video import VideoReader
+from robot.paths import runs_root
 
 STATIC = Path(__file__).parent / "static"
 FACET_TAGS = ("participant", "split", "category_name", "human", "task", "scenario", "device")
 MAX_ANN_FRAMES = 900
 MANO_VERTS = 778
+RUNS_ROOT: Path | None = None
+
+_METRIC_SUMMARY_KEYS = (
+    "count", "num_clips", "mpjpe_m", "pa_mpjpe_m", "rte_m", "w_mpjpe_m", "wa_mpjpe_m",
+    "hand_recall", "hand_valid_frames", "obj_trans_err_m", "obj_rot_err_deg", "obj_add_m",
+    "obj_adds_m", "obj_recall", "penetration_depth_m", "penetration_mean_m", "penetration_frac",
+    "contact_dist_err_m", "contact_gap_m", "contact_precision", "contact_recall", "contact_f1",
+    "vel_err_mps", "acc_err_mps2", "jitter_mps2",
+)
+
+
+def _runs_root() -> Path:
+    return (RUNS_ROOT if RUNS_ROOT is not None else runs_root()).resolve()
+
+
+def _safe_path_part(part: str, label: str = "path") -> str:
+    if not part or "/" in part or "\\" in part or "\x00" in part or part in (".", ".."):
+        raise HTTPException(400, f"invalid {label}: {part!r}")
+    return part
+
+
+def _safe_run_dir(run_id: str) -> Path:
+    _safe_path_part(run_id, "run_id")
+    root = _runs_root()
+    p = (root / run_id).resolve()
+    if not p.is_relative_to(root) or p == root:
+        raise HTTPException(400, f"invalid run_id: {run_id!r}")
+    if not p.is_dir():
+        raise HTTPException(404, f"unknown run {run_id!r}")
+    return p
+
+
+def _safe_subpath(base: Path, *parts: str) -> Path:
+    base_res = base.resolve()
+    p = base_res
+    for part in parts:
+        _safe_path_part(part, "path component")
+        p = p / part
+    p = p.resolve()
+    if not p.is_relative_to(base_res):
+        raise HTTPException(400, "invalid path")
+    return p
+
+
+def _find_prediction_clip_dirs(seq_dir: Path) -> list[Path]:
+    if not seq_dir.is_dir():
+        return []
+    if (seq_dir / "meta.json").is_file() and (seq_dir / "annotations.npz").is_file():
+        return [seq_dir]
+    return sorted(
+        d for d in seq_dir.iterdir()
+        if d.is_dir() and (d / "meta.json").is_file() and (d / "annotations.npz").is_file()
+    )
+
+
+def _load_run_metrics(run_dir: Path) -> dict[str, Any] | None:
+    p = run_dir / "metrics.json"
+    if not p.is_file():
+        return None
+    try:
+        data = json.loads(p.read_text())
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _summarize_metrics(raw: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    return {k: raw[k] for k in _METRIC_SUMMARY_KEYS if k in raw}
 
 
 def _clean(x: Any) -> Any:
@@ -386,6 +458,274 @@ def create_app() -> FastAPI:
         if "imu" not in meta.modalities:
             raise HTTPException(404, "no IMU for this sequence")
         return JSONResponse(_imu_summary(dataset, sid, min(max(points, 50), 5000)))
+
+    # ------------------------------------------------------------------ predictions
+    @app.get("/api/runs")
+    def list_runs(dataset: str | None = None, sequence_id: str | None = None) -> Any:
+        """Scan ``RUNS_ROOT`` for evaluation runs with cached ``predictions/``."""
+        root = _runs_root()
+        if not root.is_dir():
+            return []
+        out = []
+        for run_dir in sorted((d for d in root.iterdir() if d.is_dir()), key=lambda p: p.name, reverse=True):
+            pred_root = run_dir / "predictions"
+            if not pred_root.is_dir():
+                continue
+            seqs: list[dict[str, str]] = []
+            for ds_dir in sorted(d for d in pred_root.iterdir() if d.is_dir()):
+                for seq_dir in sorted(d for d in ds_dir.iterdir() if d.is_dir()):
+                    if _find_prediction_clip_dirs(seq_dir):
+                        seqs.append({"dataset": ds_dir.name, "sequence_id": seq_dir.name})
+            if not seqs:
+                continue
+            if dataset is not None and sequence_id is not None:
+                if not any(s["dataset"] == dataset and s["sequence_id"] == sequence_id for s in seqs):
+                    continue
+            elif dataset is not None:
+                if not any(s["dataset"] == dataset for s in seqs):
+                    continue
+            elif sequence_id is not None:
+                if not any(s["sequence_id"] == sequence_id for s in seqs):
+                    continue
+
+            metrics = _load_run_metrics(run_dir)
+            entry: dict[str, Any] = {
+                "run_id": run_dir.name,
+                "extractor": metrics.get("extractor") if metrics else None,
+                "split": metrics.get("split") if metrics else None,
+                "overall": _summarize_metrics(metrics.get("overall") if metrics else None),
+                "sequences": seqs,
+                "num_sequences": len(seqs),
+            }
+            if metrics and dataset is not None and sequence_id is not None:
+                for clip_m in metrics.get("per_clip") or []:
+                    if clip_m.get("dataset") == dataset and clip_m.get("sequence_id") == sequence_id:
+                        entry["sequence_metrics"] = _summarize_metrics(clip_m.get("metrics"))
+                        break
+            out.append(entry)
+        return _clean(out)
+
+    def _merge_prediction_clips(run_id: str, dataset: str, sequence_id: str) -> dict[str, Any]:
+        run_dir = _safe_run_dir(run_id)
+        pred_root = run_dir / "predictions"
+        if not pred_root.is_dir():
+            raise HTTPException(404, f"no predictions in run {run_id!r}")
+        seq_dir = _safe_subpath(pred_root, dataset, sequence_id)
+        clip_dirs = _find_prediction_clip_dirs(seq_dir)
+        if not clip_dirs:
+            raise HTTPException(404, f"no predictions for {dataset}/{sequence_id} in run {run_id!r}")
+
+        clips = [Clip.load(d, load_frames=False) for d in clip_dirs]
+        windows: list[list[int]] = []
+        frame_map: dict[int, tuple[int, int]] = {}
+        for ci, c in enumerate(clips):
+            fi = np.asarray(c.annotations.frame_indices, dtype=np.int64)
+            if len(fi):
+                windows.append([int(fi.min()), int(fi.max())])
+                for li, f_idx in enumerate(fi):
+                    frame_map[int(f_idx)] = (ci, li)
+
+        sorted_frames = np.array(sorted(frame_map.keys()), dtype=np.int64)
+        T = len(sorted_frames)
+
+        # Prefer sequence index K, falling back to cached clip K or clip.meta.K.
+        idx = st.index(dataset)
+        meta = idx[sequence_id] if (idx is not None and sequence_id in idx) else None
+        K = meta.K if (meta is not None and meta.K is not None) else None
+        if K is None:
+            for c in clips:
+                if c.K is not None:
+                    K = np.asarray(c.K, dtype=np.float32)
+                    break
+                if c.meta.K is not None:
+                    K = c.meta.K
+                    break
+
+        hands_raw: dict[str, dict[str, np.ndarray]] = {}
+        for side in HAND_SIDES:
+            valid = np.zeros(T, dtype=bool)
+            j2d = np.full((T, 21, 2), np.nan, dtype=np.float32)
+            j3d = np.full((T, 21, 3), np.nan, dtype=np.float32)
+            mpose = np.full((T, 48), np.nan, dtype=np.float32)
+            mbetas = np.full((T, 10), np.nan, dtype=np.float32)
+            mtrans = np.full((T, 3), np.nan, dtype=np.float32)
+            for out_t, f_idx in enumerate(sorted_frames):
+                ci, li = frame_map[int(f_idx)]
+                h = clips[ci].annotations.hands.get(side)
+                if h is None:
+                    continue
+                valid[out_t] = bool(h.valid[li])
+                j2d[out_t] = h.joints_2d[li]
+                j3d[out_t] = h.joints_3d[li]
+                mpose[out_t] = h.mano_pose[li]
+                mbetas[out_t] = h.mano_betas[li]
+                mtrans[out_t] = h.mano_trans[li]
+            hands_raw[side] = {
+                "valid": valid, "joints_2d": j2d, "joints_3d": j3d,
+                "mano_pose": mpose, "mano_betas": mbetas, "mano_trans": mtrans,
+            }
+
+        # Merge objects by object_id across clips.
+        obj_map: dict[str, dict[str, Any]] = {}
+        for out_t, f_idx in enumerate(sorted_frames):
+            ci, li = frame_map[int(f_idx)]
+            for o in clips[ci].annotations.objects:
+                entry = obj_map.get(o.object_id)
+                if entry is None:
+                    entry = {
+                        "object_id": o.object_id,
+                        "label": o.label,
+                        "valid": np.zeros(T, dtype=bool),
+                        "T_cam_obj": np.full((T, 4, 4), np.nan, dtype=np.float32),
+                        "bbox_2d": np.full((T, 4), np.nan, dtype=np.float32),
+                        "dimensions": np.asarray(o.dimensions, dtype=np.float32),
+                    }
+                    obj_map[o.object_id] = entry
+                entry["valid"][out_t] = bool(o.valid[li])
+                entry["T_cam_obj"][out_t] = o.T_cam_obj[li]
+                entry["bbox_2d"][out_t] = o.bbox_2d[li]
+
+        return {
+            "run_dir": run_dir,
+            "meta": meta,
+            "K": K,
+            "frame_indices": sorted_frames,
+            "windows": windows,
+            "hands": hands_raw,
+            "objects": list(obj_map.values()),
+        }
+
+    @app.get("/api/prediction/{run_id}/{dataset}/{sequence_id}")
+    def prediction(run_id: str, dataset: str, sequence_id: str) -> Any:
+        """Frame-aligned prediction overlay and GT comparison for one run and sequence."""
+        merged = _merge_prediction_clips(run_id, dataset, sequence_id)
+        run_dir: Path = merged["run_dir"]
+        meta = merged["meta"]
+        K = merged["K"]
+        fi: np.ndarray = merged["frame_indices"]
+        T = len(fi)
+
+        hands_out: dict[str, Any] = {}
+        for side in HAND_SIDES:
+            h = merged["hands"][side]
+            if not h["valid"].any():
+                continue
+            j3d = h["joints_3d"]
+            j2d_fallback = h["joints_2d"]
+            if K is not None and np.isfinite(j3d).any():
+                proj = project(j3d, K)
+                j2d = np.where(np.isfinite(proj), proj, j2d_fallback)
+            else:
+                j2d = j2d_fallback
+            has_mano = bool((h["valid"] & np.isfinite(h["mano_pose"]).all(1) & np.isfinite(h["mano_trans"]).all(1)).any())
+            hands_out[side] = {
+                "valid": h["valid"],
+                "joints_2d": j2d,
+                "joints_3d": j3d,
+                "has_mano": has_mano,
+            }
+
+        objects_out: list[dict[str, Any]] = []
+        for o in merged["objects"]:
+            if not o["valid"].any():
+                continue
+            corners = np.full((T, 8, 2), np.nan, dtype=np.float32)
+            if K is not None and np.isfinite(o["dimensions"]).all():
+                c = box_corners(o["dimensions"])
+                for t in np.flatnonzero(o["valid"]):
+                    if np.isfinite(o["T_cam_obj"][t]).all():
+                        corners[t] = project(transform_points(o["T_cam_obj"][t], c), K)
+            objects_out.append({
+                "object_id": o["object_id"],
+                "label": o["label"],
+                "valid": o["valid"],
+                "corners_2d": corners,
+                "bbox_2d": o["bbox_2d"],
+                "dimensions": o["dimensions"],
+                "depth": [float(o["T_cam_obj"][t, 2, 3]) if (o["valid"][t] and np.isfinite(o["T_cam_obj"][t, 2, 3])) else None
+                          for t in range(T)],
+            })
+
+        # Fast per-frame MPJPE (mm) & RTE (mm) against GT hands when available.
+        mpjpe_mm: list[float | None] = [None] * T
+        rte_mm: list[float | None] = [None] * T
+        if meta is not None and meta.has_hand_pose and T > 0:
+            try:
+                gt_ann = st.loader.adapter(dataset).load_annotations(meta, fi)
+                for t in range(T):
+                    m_vals: list[float] = []
+                    r_vals: list[float] = []
+                    for side in HAND_SIDES:
+                        ph = merged["hands"][side]
+                        gh = gt_ann.hands.get(side)
+                        if gh is None or not (ph["valid"][t] and gh.valid[t]):
+                            continue
+                        jp = ph["joints_3d"][t]
+                        jg = gh.joints_3d[t]
+                        if not (np.isfinite(jp).all() and np.isfinite(jg).all()):
+                            continue
+                        diff = np.linalg.norm(jp.astype(np.float64) - jg.astype(np.float64), axis=-1)
+                        m_vals.append(float(diff.mean() * 1000.0))
+                        r_vals.append(float(diff[0] * 1000.0))
+                    if m_vals:
+                        mpjpe_mm[t] = float(np.mean(m_vals))
+                        rte_mm[t] = float(np.mean(r_vals))
+            except Exception:
+                pass
+
+        metrics = _load_run_metrics(run_dir)
+        seq_metrics = None
+        if metrics:
+            for clip_m in metrics.get("per_clip") or []:
+                if clip_m.get("dataset") == dataset and clip_m.get("sequence_id") == sequence_id:
+                    seq_metrics = _summarize_metrics(clip_m.get("metrics"))
+                    break
+        if seq_metrics is None:
+            valid_m = [v for v in mpjpe_mm if v is not None]
+            valid_r = [v for v in rte_mm if v is not None]
+            if valid_m:
+                seq_metrics = {
+                    "mpjpe_m": float(np.mean(valid_m)) / 1000.0,
+                    "rte_m": float(np.mean(valid_r)) / 1000.0,
+                    "hand_valid_frames": len(valid_m),
+                }
+
+        return _clean({
+            "run_id": run_id,
+            "dataset": dataset,
+            "sequence_id": sequence_id,
+            "extractor": metrics.get("extractor") if metrics else None,
+            "split": metrics.get("split") if metrics else None,
+            "frame_indices": fi,
+            "windows": merged["windows"],
+            "hands": hands_out,
+            "objects": objects_out,
+            "per_frame": {"mpjpe_mm": mpjpe_mm, "rte_mm": rte_mm},
+            "sequence_metrics": seq_metrics,
+            "overall_metrics": _summarize_metrics(metrics.get("overall") if metrics else None),
+        })
+
+    @app.get("/api/prediction/{run_id}/{dataset}/{sequence_id}/handmesh")
+    def prediction_handmesh(run_id: str, dataset: str, sequence_id: str) -> Response:
+        """Predicted MANO vertices for the prediction's frames as little-endian int16
+        (2, T, 778, 3) in 0.1 mm, camera frame; -32768 marks a missing hand."""
+        merged = _merge_prediction_clips(run_id, dataset, sequence_id)
+        T = len(merged["frame_indices"])
+        out = np.full((len(HAND_SIDES), T, MANO_VERTS, 3), -32768, np.int16)
+        any_mano = False
+        for s, side in enumerate(HAND_SIDES):
+            h = merged["hands"][side]
+            v = h["valid"] & np.isfinite(h["mano_pose"]).all(1) & np.isfinite(h["mano_trans"]).all(1)
+            if v.any():
+                any_mano = True
+                verts = mano_model().forward(
+                    side, h["mano_pose"][v], np.nan_to_num(h["mano_betas"][v]), h["mano_trans"][v]
+                )[1]
+                out[s, v] = np.clip(np.round(verts * 1e4), -32767, 32767)
+        if not any_mano:
+            raise HTTPException(404, f"no predicted MANO hand mesh for {run_id}/{dataset}/{sequence_id}")
+        return Response(out.tobytes(), media_type="application/octet-stream",
+                        headers={"Cache-Control": "max-age=3600"})
 
     # ------------------------------------------------------------------ media
     @app.get("/api/frame/{dataset}/{sid}/{index}.jpg")

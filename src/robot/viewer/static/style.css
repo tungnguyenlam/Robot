@@ -163,3 +163,21 @@ kbd { font-family: var(--mono); font-size: 10.5px; border: 1px solid var(--line)
 .visor-names { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
 .visor-names span { display: inline-flex; align-items: center; gap: 5px; }
 .visor-names i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* Prediction vs GT bar & sidebar card */
+.pred-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.pred-bar select { font-size: 12px; padding: 3px 8px; max-width: 420px; }
+.pred-bar .badge.has-runs { border-color: #00f5d4; color: #00f5d4; }
+.pred-card .pred-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pred-card .pred-head h3 { margin: 0; }
+.pred-card .pred-run { font-family: var(--mono); font-size: 11px; color: var(--dim); word-break: break-all; margin-bottom: 8px; }
+.pred-card .pred-live { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 7px; background: var(--panel-2); margin-bottom: 8px; font-size: 11.5px; }
+.pred-card .cov-pill { font-family: var(--mono); font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); }
+.pred-card .cov-pill.in { border-color: #00f5d4; color: #00f5d4; background: rgba(0, 245, 212, 0.08); }
+.pred-card .cov-pill.out { border-color: var(--accent); color: var(--accent); background: rgba(232, 176, 74, 0.08); }
+.pred-card .pred-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pred-card .pred-grid .stat { padding: 5px 7px; }
+.pred-card .pred-grid .stat .v { font-size: 13px; }
+.pred-card .pred-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--dim); }
+.pred-card .pred-foot button { font-size: 11px; padding: 2px 7px; }
+.layer.pred i { border: 1px dashed rgba(255,255,255,.7); }

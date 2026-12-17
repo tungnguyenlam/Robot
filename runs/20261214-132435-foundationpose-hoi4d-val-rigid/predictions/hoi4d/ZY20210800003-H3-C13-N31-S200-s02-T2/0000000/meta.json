@@ -1,0 +1,132 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "hoi4d",
+    "sequence_id": "ZY20210800003-H3-C13-N31-S200-s02-T2",
+    "video_path": "HOI4D_release/ZY20210800003/H3/C13/N31/S200/s02/T2/align_rgb/image.mp4",
+    "fps": 15.0,
+    "num_frames": 300,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 20.0,
+    "intrinsics": [
+      [
+        1079.1932,
+        0.0,
+        952.02573
+      ],
+      [
+        0.0,
+        1082.6064,
+        531.1372
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "has_hand_pose": true,
+    "has_object_pose": true,
+    "has_camera_pose": true,
+    "has_actions": true,
+    "tags": {
+      "rel": "ZY20210800003/H3/C13/N31/S200/s02/T2",
+      "device": "ZY20210800003",
+      "human": "H3",
+      "category": "C13",
+      "category_name": "Knife",
+      "rigid": true,
+      "instance": "N31",
+      "scene": "S200",
+      "layout": "s02",
+      "task": "T2",
+      "hands": [
+        "right"
+      ]
+    },
+    "modalities": [
+      "rgb",
+      "intrinsics",
+      "hand_pose",
+      "object_pose",
+      "object_box",
+      "camera_pose",
+      "actions",
+      "depth",
+      "seg",
+      "scene",
+      "mesh",
+      "contact"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "frame_format": null,
+  "K": [
+    [
+      1079.1932373046875,
+      0.0,
+      952.0257568359375
+    ],
+    [
+      0.0,
+      1082.6064453125,
+      531.13720703125
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [
+    {
+      "object_id": "1",
+      "label": "knife",
+      "mesh_path": "HOI4D_CAD_Model_for_release/rigid/Knife/031.obj"
+    }
+  ],
+  "actions": [
+    {
+      "start_s": 0.0,
+      "end_s": 1.613,
+      "label": "rest",
+      "verb": "rest",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 1.613,
+      "end_s": 3.252,
+      "label": "Reachout",
+      "verb": "reachout",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 3.252,
+      "end_s": 4.013,
+      "label": "Grasp",
+      "verb": "grasp",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 4.013,
+      "end_s": 4.93,
+      "label": "Pickup",
+      "verb": "pickup",
+      "noun": null,
+      "extra": {}
+    }
+  ],
+  "imu_frame": null
+}

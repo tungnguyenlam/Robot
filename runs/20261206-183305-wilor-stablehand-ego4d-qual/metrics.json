@@ -1,0 +1,272 @@
+{
+  "extractor": "wilor_stablehand",
+  "split": "ego4d_qual",
+  "split_kind": "qualitative",
+  "dataset": "ego4d",
+  "num_clips": 8,
+  "total_frames": 512,
+  "overall": {
+    "detected_bimanual_rate": 1.0,
+    "detected_frame_rate": 1.0,
+    "detected_hand_slot_rate": 1.0,
+    "detected_left_rate": 1.0,
+    "detected_right_rate": 1.0,
+    "fho_center_dist_norm": 0.5249993973363141,
+    "fho_center_dist_px": 147.3916756892575,
+    "fho_gt_hand_boxes": 299.0,
+    "fho_hand_recall": 1.0,
+    "fho_joints_in_box": 0.5873805721475582,
+    "jitter_mps2": 9.539278892908664,
+    "fho_hand_recall_micro": 1.0
+  },
+  "per_clip": [
+    {
+      "dataset": "ego4d",
+      "sequence_id": "a00c0367-4ed0-4e47-962c-62b4121ae0d2",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 29828,
+      "frame_range": [
+        29796,
+        29859
+      ],
+      "tags": {
+        "sequence_id": "a00c0367-4ed0-4e47-962c-62b4121ae0d2",
+        "split_fho": "val",
+        "scenario": "Carpenter",
+        "num_contact_frames": 100,
+        "num_fho": 146
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 14.152164832617792,
+        "fho_gt_hand_boxes": 48.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.48412698412698413,
+        "fho_center_dist_px": 112.10321345836674,
+        "fho_center_dist_norm": 0.6595326425969953
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "9fabfbc8-1d5c-495e-9bb2-03795f0145ae",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 4176,
+      "frame_range": [
+        4144,
+        4207
+      ],
+      "tags": {
+        "sequence_id": "9fabfbc8-1d5c-495e-9bb2-03795f0145ae",
+        "split_fho": "val",
+        "scenario": "Cooking",
+        "num_contact_frames": 35,
+        "num_fho": 58
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 5.047114347277351,
+        "fho_gt_hand_boxes": 46.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.8333333333333334,
+        "fho_center_dist_px": 28.152707851480795,
+        "fho_center_dist_norm": 0.10910284190072854
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "b493e8e3-4e18-4480-8e63-c21e25bf99f7",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 758,
+      "frame_range": [
+        726,
+        789
+      ],
+      "tags": {
+        "sequence_id": "b493e8e3-4e18-4480-8e63-c21e25bf99f7",
+        "split_fho": "val",
+        "scenario": "Baker",
+        "num_contact_frames": 26,
+        "num_fho": 37
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 12.199036642148819,
+        "fho_gt_hand_boxes": 42.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.2392290249433106,
+        "fho_center_dist_px": 325.7542881401903,
+        "fho_center_dist_norm": 1.099480108527186
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "46fe43da-974a-4212-ad44-b98c30296909",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 34443,
+      "frame_range": [
+        34411,
+        34474
+      ],
+      "tags": {
+        "sequence_id": "46fe43da-974a-4212-ad44-b98c30296909",
+        "split_fho": "val",
+        "scenario": "Grocery shopping indoors",
+        "num_contact_frames": 35,
+        "num_fho": 74
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 11.117550756242581,
+        "fho_gt_hand_boxes": 28.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.35034013605442177,
+        "fho_center_dist_px": 294.17402332424035,
+        "fho_center_dist_norm": 0.9232624721115644
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "030c7542-09a7-42a1-a406-05ad4f397341",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 778,
+      "frame_range": [
+        746,
+        809
+      ],
+      "tags": {
+        "sequence_id": "030c7542-09a7-42a1-a406-05ad4f397341",
+        "split_fho": "val",
+        "scenario": "Farmer",
+        "num_contact_frames": 18,
+        "num_fho": 36
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 5.435451692765901,
+        "fho_gt_hand_boxes": 40.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.794047619047619,
+        "fho_center_dist_px": 40.22737553969749,
+        "fho_center_dist_norm": 0.1688829662220676
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "52b99e0c-0f75-43fd-abbb-84ae2389c9c4",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 1901,
+      "frame_range": [
+        1869,
+        1932
+      ],
+      "tags": {
+        "sequence_id": "52b99e0c-0f75-43fd-abbb-84ae2389c9c4",
+        "split_fho": "val",
+        "scenario": "Cleaning / laundry",
+        "num_contact_frames": 9,
+        "num_fho": 12
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 5.287042259365996,
+        "fho_gt_hand_boxes": 26.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.8333333333333334,
+        "fho_center_dist_px": 36.009515149015385,
+        "fho_center_dist_norm": 0.14366905522907897
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "f0164f5d-c87e-4296-9e20-2166586c1ebd",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 10036,
+      "frame_range": [
+        10004,
+        10067
+      ],
+      "tags": {
+        "sequence_id": "f0164f5d-c87e-4296-9e20-2166586c1ebd",
+        "split_fho": "val",
+        "scenario": "Construction / renovation",
+        "num_contact_frames": 35,
+        "num_fho": 74
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 16.785126755198867,
+        "fho_gt_hand_boxes": 28.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.36904761904761896,
+        "fho_center_dist_px": 288.15126043582967,
+        "fho_center_dist_norm": 0.8918369889982324
+      }
+    },
+    {
+      "dataset": "ego4d",
+      "sequence_id": "35b10335-0485-4d1f-8fa2-d4aeab8a022c",
+      "num_frames": 64,
+      "stride": 1,
+      "anchor_frame": 103884,
+      "frame_range": [
+        103852,
+        103915
+      ],
+      "tags": {
+        "sequence_id": "35b10335-0485-4d1f-8fa2-d4aeab8a022c",
+        "split_fho": "val",
+        "scenario": "Making Bricks",
+        "num_contact_frames": 134,
+        "num_fho": 429
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 6.2907438576520045,
+        "fho_gt_hand_boxes": 41.0,
+        "fho_hand_recall": 1.0,
+        "fho_joints_in_box": 0.7955865272938444,
+        "fho_center_dist_px": 54.5610216152394,
+        "fho_center_dist_norm": 0.20422810310465878
+      }
+    }
+  ]
+}

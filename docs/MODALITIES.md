@@ -1,290 +1,290 @@
 # Modalities: what the core papers need and what the loader gives
 
-The loader carries every input modality used by the three Month 2 baselines in
-`user-work/core-papers` (StableHand, EgoGrasp, WHOLE), as far as our datasets
-(HOI4D, EPIC-KITCHENS-100, Ego4D) contain them. This page lists:
+The loader supports every input modality used by the three Month 2 baselines in
+`user-work/core-papers` (**StableHand**, **EgoGrasp**, **WHOLE**), insofar as our
+local datasets (**HOI4D**, **EPIC-KITCHENS-100**, **Ego4D**) provide them.
 
-1. which modalities each paper uses,
-2. which dataset provides each one, and how the source data was decoded and checked,
-3. how to request them in code, and the tensor keys you get back.
+- **Code registry:** [`src/robot/data/modalities.py`](../src/robot/data/modalities.py)
+- **In-memory & on-disk schema:** [DATA_FORMAT.md](DATA_FORMAT.md)
+- **Dataset download details:** [DATASETS_GUIDE.md](DATASETS_GUIDE.md)
 
-The registry in code is [`src/robot/data/modalities.py`](../src/robot/data/modalities.py).
-For the in-memory and on-disk layout, see [DATA_FORMAT.md](DATA_FORMAT.md).
+**Contents:**
+[1. What each paper consumes](#1-what-each-paper-consumes) ·
+[2. Coverage per dataset](#2-coverage-per-dataset) ·
+[3. Sources, conventions and checks](#3-sources-conventions-and-checks) ·
+[4. Using them](#4-using-them) ·
+[5. In the viewer](#5-in-the-viewer)
+
+---
 
 ## 1. What each paper consumes
 
 | Modality | StableHand | EgoGrasp | WHOLE | Month 3 graph |
 |---|---|---|---|---|
 | RGB video | ✓ | ✓ | ✓ | ✓ |
-| Depth | – | ✓ (Depth-Anything3 prediction) | – | object/scene geometry |
-| Intrinsics | ✓ | ✓ (predicted) | ✓ | ✓ |
+| Depth | – | ✓ (Depth-Anything3) | – | object / scene geometry |
+| Intrinsics | ✓ | ✓ (predicted by DA3) | ✓ | ✓ |
 | Camera trajectory | ✓ (DROID-SLAM) | ✓ (predicted extrinsics) | ✓ (metric SLAM) | world-frame nodes |
-| Gravity / IMU | ✓ gravity-aligned world frame | – | ✓ gravity-aware frame | world "up" |
-| 2D masks | – | ✓ (SAM2 hands+object) | ✓ (2D object masks) | – |
-| Object mesh / template | – | ✓ (SAM3D templates) | ✓ (templates) | object nodes |
-| 2D hand detection / pose | ✓ (WiLoR/HaMeR) | ✓ (WiLoR) | ✓ | – |
+| Gravity / IMU | ✓ (gravity-aligned world frame) | – | ✓ (gravity-aware frame) | world "up" |
+| 2D masks | – | ✓ (SAM2 hands + object) | ✓ (2D object & hand masks) | – |
+| Object mesh / template | – | ✓ (SAM3D templates) | ✓ (given templates) | object nodes |
+| 2D / cam-frame hand pose | ✓ (WiLoR / HaMeR) | ✓ (WiLoR) | ✓ (rough hand trajectory) | – |
 | 3D hand pose (MANO) | output / supervision | output | output | hand nodes |
 | Object 6-DoF | – | output | output | object nodes |
-| Hand–object contact | – | ✓ contact loss | ✓ per-hand binary contact (VLM) | contact edges |
+| Hand–object contact | – | ✓ (contact loss) | ✓ (VLM guidance + binary output) | contact edges |
 | Action / narration | – | – | – | conditioning |
-| Audio, gaze | – | – | – | optional cues (not used by the baselines) |
+| Audio, gaze | – | – | – | optional cues (unused by baselines) |
 
-The evaluation datasets of these papers (HOT3D, ARCTIC, H2O) are **not downloaded**. HOI4D is
-the overlap with EgoGrasp; we use it as our 3D ground truth.
+> **Note on evaluation datasets:** The primary benchmarks of these papers
+> (**HOT3D**, **ARCTIC**, **H2O**) are **not downloaded**. **HOI4D** overlaps
+> with EgoGrasp and serves as our 3D ground-truth dataset.
+
+---
 
 ## 2. Coverage per dataset
 
-Run `robot modalities` for live counts. As of 2026-11-18:
+Run `robot modalities` for live counts. Verified against the local indexes on **2026-11-28**:
 
-| Modality | HOI4D (2973) | EPIC-KITCHENS (156) | Ego4D (831 downloaded) |
-|---|---|---|---|
-| `rgb` | all | all | all |
-| `depth` | 2973 | – | – |
-| `seg` | 2972 | – (see `seg_sparse`) | – |
-| `seg_sparse` (polygons, some frames) | – | 53 (VISOR: manual + interpolated) | – |
-| `audio` | – (silent videos) | 156 | 541 |
-| `imu` | – | 142 (GoPro, camera frame) | 67 (device frame) |
-| `gaze` | – | – | 1 |
-| `scene` | 2973 | – | – |
-| `mesh` | 2967 (CAD; every rigid object, all articulated parts) | – | – |
-| `intrinsics`, `camera_pose`, `object_pose` | all | – | – |
-| `hand_pose` | 1685 | – | – |
-| `hand_box`, `object_box` | object_box: all | – (hand-object detections not downloaded) | 586 (FHO key frames) |
-| `contact` (derived) | 1685 | – (VISOR labels in `seg_sparse`, manual frames) | – |
-| `keyframes` (contact onset, PNR) | – | – | 587 (FHO labels) |
-| `actions` | all | all | 807 (narrations and/or FHO) |
+| Modality | Load mode | HOI4D (2,973) | EPIC-KITCHENS (156) | Ego4D (831 downloaded) |
+|---|---|---|---|---|
+| `rgb` | on-request | 2,973 (all) | 156 (all) | 831 (all) |
+| `depth` | on-request | 2,973 (all) | – | – |
+| `seg` | on-request | 2,972 *(1 missing)* | – *(see `seg_sparse`)* | – |
+| `seg_sparse` | adapter / viewer | – | 53 *(VISOR manual + interp)* | – |
+| `audio` | on-request | – *(silent videos)* | 156 (all) | 541 |
+| `imu` | on-request | – | 142 *(GoPro, camera frame)* | 67 *(device frame)* |
+| `gaze` | on-request\* | – | – | 1 |
+| `scene` | on-request | 2,973 (all) | – | – |
+| `mesh` | on-request | 2,967 *(CAD; rigid + articulated)* | – | – |
+| `contact` *(derived)* | on-request | 1,685 | – *(GT in `seg_sparse` manual frames)* | – |
+| `keyframes` | on-request | – | – | 587 *(FHO contact / PNR)* |
+| `hand_pose` | always | 1,685 | – | – |
+| `hand_box` | always | – | – *(detections not downloaded)* | 586 *(FHO key frames)* |
+| `object_pose` | always | 2,973 (all) | – | – |
+| `object_box` | always | 2,973 (all) | – *(detections not downloaded)* | 586 *(FHO key frames)* |
+| `camera_pose` | always | 2,973 (all) | – | – |
+| `intrinsics` | always | 2,973 (all) | – | – |
+| `actions` | always | 2,973 (all) | 156 (all) | 807 *(narrations and/or FHO)* |
 
-HOI4D CAD models are in `data/HOI4D/HOI4D_CAD_Model_for_release/` and load as the `mesh`
-modality (section 3). EPIC VISOR masks and hand contact load as `seg_sparse` (53 videos, viewer
-and adapter; not in tensors yet). Still missing: EPIC hand-object detections, and Ego4D
-`fho_hands` for train/val (not in v2).
+\* `gaze` is loaded eagerly onto `clip.annotations.gaze_2d` by `Ego4DAdapter.load_annotations`,
+but must still be listed in `data.modalities` to appear in `EgoClipDataset` tensors (see [section 4](#4-using-them)).
 
-### Which modalities the project needs
+### Status & remaining gaps
 
-Judged against `user-work/TOPIC_PLAN.md`. Real labels only: we do not pseudo-label gaps.
+- **HOI4D CAD (`mesh`):** Extracted under `data/HOI4D/HOI4D_CAD_Model_for_release/` and loaded via the `mesh` modality (2,967/2,973 sequences).
+- **EPIC VISOR (`seg_sparse`):** Manual + interpolated polygon masks and hand-contact labels for 53 local videos; available in the adapter (`load_polygon_masks`) and viewer, not yet emitted as training tensors.
+- **Not available / not downloaded:** EPIC Mask R-CNN hand-object detections, and Ego4D `fho_hands` train/val annotations (absent from v2).
 
-- **Core**: RGB + timestamps; intrinsics and camera trajectory (world frame); 3D hand joints;
-  object 6-DoF + boxes; object meshes (penetration loss in Month 4, simulation in Month 6);
-  hand–object contact (graph edges, contact loss); action/narration text (VLA language, Month 5).
-  3D labels come from HOI4D only.
-- **Secondary**: gravity/IMU (world "up"), 2D hand/object boxes, depth and 2D masks (Month 2
-  baseline evaluation).
-- **Not used by the plan**: audio, gaze. They stay in the loader but are off by default.
+### Project priority (from `user-work/TOPIC_PLAN.md`)
 
-Ego4D's role is in-the-wild RGB, narrations and FHO contact timing and boxes. We download only
-FHO videos that have boxes: `scripts/ego4d_select_fho.py` ranks them by boxed actions per GB
-and writes `configs/data/ego4d_fho_uids.txt` (150 GB budget: 586 videos, 64k of 106k boxed
-actions). Fetch with
-`lab22 download ego4d -o data/Ego4D --parts full_scale --uid-file configs/data/ego4d_fho_uids.txt --no-metadata`,
-then `robot index --dataset ego4d`.
+Policy: **real labels only** — we do not pseudo-label missing modalities to fill dataset gaps.
+
+| Tier | Modalities | Role in project |
+|---|---|---|
+| **Core** | RGB + timestamps, intrinsics, camera trajectory, 3D hand joints, object 6-DoF + boxes, object meshes, hand–object contact, action/narration text | World-frame graph nodes/edges (Month 3), penetration & contact losses (Month 4), VLA language conditioning (Month 5), simulation (Month 6). All 3D ground truth comes from HOI4D. |
+| **Secondary** | Gravity / IMU (world "up"), 2D hand/object boxes, depth, 2D masks | Month 2 baseline inputs & evaluation. |
+| **Not used** | Audio, gaze | Retained in the loader, disabled by default. |
+
+### Ego4D FHO selection & download
+
+Ego4D supplies in-the-wild RGB, narrations, and FHO contact timing + 2D boxes. To stay within storage limits, we download only FHO videos that carry bounding boxes: `scripts/ego4d_select_fho.py` ranks candidate videos by boxed actions per GB and writes `configs/data/ego4d_fho_uids.txt` (150 GB budget: **586 videos**, 64k of 106k boxed actions).
+
+```bash
+lab22 download ego4d -o data/Ego4D --parts full_scale --uid-file configs/data/ego4d_fho_uids.txt --no-metadata
+robot index --dataset ego4d
+```
+
+---
 
 ## 3. Sources, conventions and checks
 
-**HOI4D depth.** `HOI4D_depth_video/<rel>/align_depth/depth_video.avi` is FFV1 `gray16le`,
-1920×1080, 15 fps, in millimetres, already aligned to RGB pixels. The loader returns metres,
-with 0 meaning no reading. Check: depth sampled at the 2D hand keypoints matches the 3D joint
-depth to within a few cm (`tests/test_datasets.py::test_hoi4d_depth_seg_scene`).
+All per-sequence disk caches live under `$EGO_CACHE_ROOT/<dataset>/` (default: `$EGO_INDEX_ROOT/cache/<dataset>/`; see `src/robot/paths.py`).
 
-**HOI4D masks (`seg`).** `2Dseg/mask/*.png` (palette) or `2Dseg/shift_mask/*.png` (RGB), both
-using the PASCAL VOC palette. The loader converts both to VOC indices (`mask_ids`); colours
-outside the palette become 255. Ids are per sequence: 1 is the main object, 2 the right hand,
-3 the left hand in two-hand sequences. Articulated parts also use 3–5, so read ids together
-with the sequence's object list.
+### HOI4D
 
-**HOI4D scene cloud (`scene`).** `3Dseg/label.pcd` (~150k points, xyz rgb label). It is in
-the same world frame as `T_world_cam` (from `3Dseg/output.log`). Check: projected into a view,
-its points agree with the depth map: median gap 0.4–4 cm in 20 of 25 random sequences. The
-other ~1 in 5 (e.g. `ZY20210800001-H1-C1-N19-S100-s02-T1`, two Lamp sequences) have a constant
-10–60 cm misregistration in the source data. No other frame's pose fixes it and it is not a
-scale error, so treat the scene cloud as approximate for those; per-frame depth is unaffected.
+#### Depth (`depth`)
+- **Source:** `HOI4D_depth_video/<rel>/align_depth/depth_video.avi` — FFV1 `gray16le`, 1920×1080, 15 fps, encoded in millimetres and pre-aligned to RGB pixels.
+- **Loader output:** `float32` metres (`0` = no reading).
+- **Check:** Depth sampled at 2D hand keypoints agrees with 3D joint depth within a few centimetres (`tests/test_datasets.py::test_hoi4d_depth_seg_scene`).
 
-**HOI4D object meshes (`mesh`).** Rigid objects: `rigid/<Category>/<NNN>.obj`, where NNN is the
-instance number in the sequence id (`N12` → `012`). Articulated objects: one
-`articulated/<Category>/<NNN>/objs/new-<k>-align.obj` per part, named in `result.json`. All
-meshes are in metres in the frame of `T_cam_obj`, centred on the annotated box. Rigid mesh
-extents match the box `dimensions` to a few mm. Articulated parts are paired with annotated
-part labels (`Laptopdisplay`, `Safedoor`, …) by `_match_parts` in the HOI4D adapter: an
-assignment on box-size gap plus a name-keyword check (`PART_WORDS`). Over all ~1600 articulated
-sequences, the median gap between box and part extents is 0.3–2 cm per part type. Lockers and
-trash cans run 3–5 cm because their part boxes are loose, but each has one mesh per part, so
-the pairing is unambiguous. Checks:
-- Rigid silhouettes vs masks: IoU median 0.65–0.8 (Knife 0.4, thin).
-- The identity orientation beats 180° flips; mugs and kettles show the handle on the correct side
-  (`results/mesh_check/hoi4d_mesh_orientation.jpg`).
-- Part overlays land on the correct parts (`results/mesh_check/hoi4d_articulated_parts.jpg`).
-- Missing: 6 sequences (5 Lamp, 1 Pliers) whose instance has no CAD folder, and 10 Pliers parts
-  with no `-align` file.
+#### 2D Masks (`seg`)
+- **Source:** `HOI4D_annotations/<rel>/2Dseg/mask/*.png` (palette PNG) or `2Dseg/shift_mask/*.png` (RGB PNG), both using the PASCAL VOC palette. One sequence (`ZY20210800004-H4-C5-N15-S56-s02-T1`) lacks `2Dseg`.
+- **Conventions:** `mask_ids` maps both formats to `uint8` VOC indices (`255` for colours outside the palette). IDs are **per sequence**, not global semantic classes: typically `1` = main object, `2` = right hand, `3` = left hand in two-hand sequences, while articulated parts also use `3–5`. Always interpret IDs alongside the sequence's object list.
 
-Each `.obj` (50k–100k triangles) is parsed once into
-`$EGO_INDEX_ROOT/cache/hoi4d/meshes/*.npz` (`robot/data/mesh.py`):
-- a ~3k-face simplified mesh for drawing;
-- 8192 area-weighted surface points with normals from the full mesh, for penetration and contact
-  losses.
-Run `robot prepare --dataset hoi4d` once to build them all (~1.5 GB of CAD → small npz files).
+#### Scene Point Cloud (`scene`)
+- **Source:** `HOI4D_annotations/<rel>/3Dseg/label.pcd` (~150k points: `xyz`, `rgb`, `label`, `ID`), expressed in the same world frame as `T_world_cam` (`3Dseg/output.log`).
+- **Check & caveat:** Projected into camera views, points agree with the depth map with a median gap of **0.4–4 cm** in 20 of 25 random sequences. However, **~1 in 5 sequences** (e.g. `ZY20210800001-H1-C1-N19-S100-s02-T1`, two Lamp sequences) have a constant **10–60 cm** misregistration in the source data (neither a frame offset nor a scale error). Treat the static scene cloud as approximate for those sequences; per-frame depth is unaffected.
 
-**EPIC audio.** Stereo AAC at 48 kHz in the video file. `read_audio` resamples it (default
-16 kHz mono) and aligns it to the first decoded video frame. A clip of frames
-`[t0, tN]` gets the audio of `[t0, tN + one frame period)`.
+#### Object Meshes (`mesh`)
+- **Source:** Under `data/HOI4D/HOI4D_CAD_Model_for_release/` (1.5 GB zip / 5.3 GB extracted):
+  - **Rigid:** `rigid/<Category>/<NNN>.obj` where `NNN` matches the sequence instance ID (`N12` → `012`).
+  - **Articulated:** `articulated/<Category>/<NNN>/objs/new-<k>-align.obj` per part, named in `result.json`.
+- **Conventions:** All meshes are in metres in the `T_cam_obj` frame, centred on the annotated 3D box. Rigid mesh extents match box `dimensions` to a few millimetres. Articulated parts are paired with annotated part labels (`Laptopdisplay`, `Safedoor`, …) by `_match_parts` in the HOI4D adapter using box-size gap assignment plus a keyword check (`PART_WORDS`).
+- **Caching:** Raw `.obj` files (50k–100k triangles) are parsed once by `robot/data/mesh.py` into `$EGO_CACHE_ROOT/hoi4d/meshes/*.npz` (217 MB total for all 1,140 meshes), storing:
+  1. a ~3k-face simplified mesh for rendering, and
+  2. 8,192 area-weighted surface points with normals sampled from the full mesh (for penetration and contact losses).
+  Run `robot prepare --dataset hoi4d` once to pre-build all mesh caches.
+- **Checks & gaps:**
+  - Rigid mesh silhouettes vs. 2D masks: median IoU **0.65–0.80** (Knife: 0.40, thin).
+  - Identity orientation beats 180° flips; mug and kettle handles land on the correct side (`results/mesh_check/hoi4d_mesh_orientation.jpg`).
+  - Articulated part overlays land on the correct parts (`results/mesh_check/hoi4d_articulated_parts.jpg`). Across ~1,600 articulated sequences, median box-vs-mesh extent gap is **0.3–2 cm** per part type (Lockers and TrashCans run 3–5 cm due to loose part boxes, but each has one mesh per part so pairing is unambiguous).
+  - **Missing:** 6 sequences (5 Lamp, 1 Pliers) whose instance lacks a CAD folder, plus 10 Pliers parts without a `-align` file.
 
-**EPIC IMU.** The GoPro `gpmd` telemetry track (GPMF: ACCL and GYRO at ~200 Hz). Parsing
-lives in `robot/data/gpmf.py`. Channels are reordered by `ORIN` (Hero7 "YxZ"; Hero5 has no
-ORIN, so "ZXY" is assumed) and then mapped to the OpenCV camera frame. Check: over 10 videos,
-the mean accelerometer is about (0, −8.3, −4.8) m/s² in OpenCV axes, i.e. gravity "up" is −y
-with a ~30° head tilt. That is only consistent with the camera frame. The first read parses the whole
-file (seconds per video), so run `robot prepare --dataset epic_kitchens` once to cache all
-of them under `$EGO_INDEX_ROOT/cache/epic_kitchens/imu/`.
+---
 
-**EPIC VISOR masks (`seg_sparse`).** Manual polygon masks from
-[VISOR](https://github.com/epic-kitchens/VISOR) (data.bris DOI `2v6cgv1x04ol22qp9rm9x2j6a7`,
-CC BY-NC 4.0), in `data/epic_kitchens/VISOR/` (4.1 GB, `MANIFEST.txt` lists every file). 53 of
-our 156 EPIC videos have them (45 VISOR train, 8 val); the other 103 are not in VISOR. The
-download also holds 9 VISOR videos of P01–P05 that we have no video for (0.6 GB, unused).
-- `GroundTruth-SparseAnnotations/annotations/{train,val}/<vid>.json`: manual masks on about 2
-  frames per action (14,214 frames, 73,191 masks on our 53 videos). Each mask has an
-  open-vocabulary `name`, an EPIC noun `class_id` (`EPIC_100_noun_classes_v2.csv` adds left/right
-  hand and glove) and polygons in 1920×1080 pixels. Hand masks carry `in_contact_object`: the id
-  of the touched mask (18,588 hand masks), `hand-not-in-contact`, `none-of-the-above` or
-  `inconclusive`. These are real contact labels, unlike the derived HOI4D ones.
-- `Interpolations-DenseAnnotations/{train,val}/<vid>_interpolations.zip`: masks interpolated
-  between pairs of manual frames (polygons in 854×480), kept only where the interpolation scored
-  high J&F. No contact labels. Up to 1.4 GB of JSON per video.
-- **Frame numbers.** VISOR frame `n` (1-based, in the file names) was extracted by time at
-  `R = round(nominal fps)` (60 for the 59.94 fps EPIC-55 videos, 50 for the 50 fps ones): it is
-  the last video frame whose timestamp is before `n / R` s. `visor.frame_map` finds it from the
-  packet timestamps and returns our `VideoReader` index. That is `ceil(n·fps/R) − 1` on most
-  videos, but not after a timestamp gap (P05_08 has one and would be off by a frame after
-  n ≈ 35k). Two VISOR frames can land on one video frame (60 fps sampling of 59.94 fps video);
-  the manual one is kept. Check: VISOR's own JPEGs (the sparse `rgb_frames` zips, not kept)
-  match the mapped decoded frame on 52/52 sampled frames of P01_03, P05_08 and P01_103 (mean
-  abs. error 1–2 vs 5–30 for neighbours), and overlays sit on the objects late in P05_08.
-  `frame_mapping.json` maps to the older `rgb_frames` release and is not used.
-- **Loading.** `adapter.load_polygon_masks(meta)` returns a `PolygonMasks` (schema.py): entity
-  names (stable per video; VISOR mask ids are not), sorted frame indices with a manual flag, and
-  per mask its entity, contact (an entity id or a `CONTACT_*` code) and polygons (int16 pixels
-  at video resolution). Polygons are simplified (Douglas–Peucker, ~1.7 px at 1080p; 4× fewer
-  points; OpenCV's `approxPolyDP` when installed, else a numpy version). Built once per video into
-  `$EGO_INDEX_ROOT/cache/epic_kitchens/visor/` (662 MB for 53) by `robot prepare --dataset
-  epic_kitchens`: ~20 min of the 48 min run on 2026-11-19, which also built 89 missing IMU caches.
-  All 53: 14,214 manual frames (18,588 hand contacts) and 866,904 interpolated frames.
-  Not in `Clip` or the training tensors yet: `seg_valid` would have to become per frame.
-- Viewer frame numbers come from `currentTime × meta.fps`, where `meta.fps` is EPIC's nominal
-  rate. On a video with a timestamp gap that can differ from the reader index by one frame near
-  the end.
+### EPIC-KITCHENS-100
 
-**Ego4D IMU.** `v2/imu/<uid>.csv` with `canonical_timestamp_ms` on the video timeline. The axes
-are the device's own frame (`ImuTrack.frame == "device"`), and its rotation to the camera is
-unknown, so `gravity_cam` is zero for these clips.
+#### Audio (`audio`)
+- **Source:** Stereo AAC at 48 kHz embedded in each MP4.
+- **Loader output:** `read_audio` resamples to 16 kHz mono by default and aligns to the clip's first frame timestamp: a clip covering frames `[t0, tN]` receives audio over `[t0, tN + one frame period)`.
 
-**Ego4D gaze.** `v2/gaze/<uid>.csv` (Pupil Invisible), `norm_pos_x/y` with the origin at the
-bottom-left: `u = x·W`, `v = (1 − y)·H`. Rows with confidence < 0.6 are dropped. Check (by eye,
-3 frames of the one video with gaze): the flipped points land on the person or the cards being
-looked at, and the unflipped points do not.
+#### GoPro IMU (`imu`)
+- **Source:** Embedded GoPro `gpmd` telemetry track (GPMF: `ACCL` and `GYRO` at ~200 Hz), parsed by `robot/data/gpmf.py`.
+- **Conventions:** Channels are reordered using `ORIN` (`"YxZ"` on Hero7; Hero5 omits `ORIN` and defaults to `"ZXY"`), then mapped to the OpenCV camera frame via `(x, -y, -z)`.
+- **Check:** Across 10 videos, mean accelerometer specific force is `(0, -8.3, -4.8)` m/s² in OpenCV axes — world "up" along `-y` with a ~30° downward head tilt, confirming alignment with the camera frame.
+- **Caching:** First access scans the whole MP4 (seconds per video). Run `robot prepare --dataset epic_kitchens` once to cache parsed tracks under `$EGO_CACHE_ROOT/epic_kitchens/imu/`.
 
-**Ego4D narrations and FHO.** At index time, `narration.json` (both annotation passes) and
-`fho_main.json` are split into one file per video under `$EGO_INDEX_ROOT/cache/ego4d/ann/`.
-Narrations become 1 s segments centred on each timestamp. FHO actions keep their critical
-frames (`pre_45 … pre_frame, contact_frame, pnr_frame, post_frame`) and boxes. FHO frame
-numbers count frames of the full-scale video, and boxes are xywh pixels at full resolution
-(checked on two videos; an overlay on a 1440×1080 video puts both boxes on the hands). Boxes exist
-only on key frames: the loader places each on the clip frame with that exact source index
-and leaves all other frames NaN. Rejected FHO actions are skipped.
+#### VISOR Polygon Masks & Hand Contact (`seg_sparse`)
+- **Source:** Manual + interpolated polygon masks from [VISOR](https://github.com/epic-kitchens/VISOR) (data.bris DOI `2v6cgv1x04ol22qp9rm9x2j6a7`, CC BY-NC 4.0) under `data/epic_kitchens/VISOR/` (4.1 GB; all files listed in `MANIFEST.txt`). Covers **53 of our 156 local EPIC videos** (45 train, 8 val); 9 additional downloaded P01–P05 VISOR files (0.6 GB) have no local video and are unused.
+  - `GroundTruth-SparseAnnotations/annotations/{train,val}/<vid>.json`: manual masks on ~2 frames per action (**14,214 frames**, 73,191 masks across our 53 videos; 1920×1080 pixels). Each mask has an open-vocabulary `name`, an EPIC noun `class_id` (`EPIC_100_noun_classes_v2.csv` adds left/right hand and glove), and hand masks include **ground-truth contact** (`in_contact_object`: touched mask ID on **18,588 hand masks**, `hand-not-in-contact`, `none-of-the-above`, or `inconclusive`).
+  - `Interpolations-DenseAnnotations/{train,val}/<vid>_interpolations.zip`: interpolated masks between manual frames (854×480 pixels; up to 1.4 GB JSON per video), retained only for high-J&F runs, without contact labels.
+- **Frame mapping:** VISOR frame `n` (1-based) was extracted at constant `R = round(nominal fps)` (60 for 59.94 fps EPIC-55 videos, 50 for 50 fps videos) as the last video frame with timestamp `< n / R` s. `visor.frame_map` computes the exact `VideoReader` index from packet timestamps. A closed-form `ceil(n · fps / R) - 1` drifts by 1 frame after a timestamp gap (e.g., `P05_08` after `n ≈ 35k`). Duplicate landings (60 fps sampling of 59.94 fps video) deduplicate in favour of manual frames. `frame_mapping.json` targets the older `rgb_frames` release and is unused.
+- **Check:** Compared against VISOR's own JPEGs (not kept locally), mapped frames match **52/52** sampled frames across `P01_03`, `P05_08`, and `P01_103` (mean absolute pixel error 1–2 vs. 5–30 for neighbours), and overlays align cleanly late in `P05_08`.
+- **Loading & caching:** `adapter.load_polygon_masks(meta)` returns a `PolygonMasks` object (`schema.py`) with stable per-video entity names, sorted frame indices, manual flags, contact codes (`CONTACT_*` or entity ID), and `int16` polygons at video resolution. Polygons are Douglas–Peucker simplified (~1.7 px at 1080p, ~4× fewer points; uses `cv2.approxPolyDP` when installed, else a NumPy fallback). `robot prepare --dataset epic_kitchens` builds `$EGO_CACHE_ROOT/epic_kitchens/visor/*.npz` (**662 MB** for all 53 videos: 14,214 manual + 866,904 interpolated frames).
+- **Current limitations:**
+  - Not yet wired into `Clip` or `EgoClipDataset` tensors (`seg_valid` would need to become per-frame).
+  - In the viewer, browser playback computes frame numbers from `mediaTime × meta.fps` (or `currentTime × meta.fps`), which can differ from the packet-mapped reader index by 1 frame near the end of videos with a timestamp gap.
 
-**Contact (derived).** Only EPIC VISOR ships contact labels, on its manual frames (`seg_sparse`,
-above). For HOI4D, `robot/data/contact.py`
-computes the signed distance from each hand's 21 3D joints to each object's oriented box.
-`contact = distance < 1 cm`. The threshold was calibrated on 40 rigid HOI4D sequences against
-their action labels: carry/pick-up/put-down 98–99% in contact, grasp 92%, reach-out 26%,
-stop 32%, rest 0%. Boxes are amodal and joints lie under the skin, so this is a proxy.
+---
 
-**Ego4D contact timing (`keyframes`).** FHO's critical frames are real human labels: the
-frame where the hand first touches the object (`contact_frame`, on about half of the actions)
-and the point of no return where the object changes state (`pnr_frame`, on all of them).
-`fho_keyframes` in `contact.py` puts each on the nearest clip frame within half a frame step,
-as `keyframe (2,T)` [contact onset, PNR]. `keyframe_valid` is False when no action in the window
-has critical frames, so an all-False row then means unknown, not "no contact".
-`fho_oscc-pnr_*.json` is not loaded: on our 831 videos its 65k state-change clips repeat
-`fho_main`'s PNR frames (98% exact match); only its 12k "no state change" negatives are new.
+### Ego4D
+
+#### IMU (`imu`)
+- **Source:** `v2/imu/<uid>.csv`, using `canonical_timestamp_ms` on the full-scale video timeline.
+- **Conventions:** Axes are in the recording device's own frame (`ImuTrack.frame == "device"`). Because the device-to-camera rotation is unknown, `gravity_cam` is always zero for Ego4D clips.
+
+#### Gaze (`gaze`)
+- **Source:** `v2/gaze/<uid>.csv` (Pupil Invisible), using `canonical_timestamp_s`, `norm_pos_x/y`, and `confidence`.
+- **Conventions:** Origin is bottom-left (`y` up), converted to image pixels as `u = x · W`, `v = (1 - y) · H`. Rows with `confidence < 0.6` are dropped, and frames farther than 0.1 s from the nearest sample become `NaN`.
+- **Check:** Visual inspection on 3 frames of the single video with gaze confirms flipped points land on the attended person/cards while unflipped points do not.
+
+#### Narrations & FHO Boxes (`actions`, `hand_box`, `object_box`)
+- **Source & caching:** At index time (`robot index --dataset ego4d`), `narration.json` (both annotation passes) and `fho_main.json` are split per video into `$EGO_CACHE_ROOT/ego4d/ann/<uid>.json`.
+- **Conventions:**
+  - Narrations become 1 s segments centred on each timestamp (`[max(t - 0.5, 0), t + 0.5]`).
+  - FHO actions keep critical frames (`pre_45`, `pre_30`, `pre_15`, `pre_frame`, `contact_frame`, `pnr_frame`, `post_frame`) and boxes; rejected or invalid actions are skipped.
+  - FHO frame numbers index the full-scale video, and boxes are stored as `xywh` pixels at full resolution (converted to `xyxy` on load; verified on two videos where overlays sit directly on the hands). Because boxes exist only on key frames, each box is placed on the clip frame with the exact matching source index and left `NaN` elsewhere.
+
+#### Contact Timing & Key Frames (`keyframes`)
+- **Source:** Real human labels from `fho_main.json`: `contact_frame` (first hand-object contact, present on ~half of FHO actions) and `pnr_frame` (point of no return / state change, present on all of them).
+- **Conventions:** `fho_keyframes` (`robot/data/contact.py`) maps each critical frame to the nearest clip frame within half a frame step, emitting `keyframe` of shape `(2, T)` (`[contact onset, PNR]`). `keyframe_valid` is `False` when no overlapping action has critical frames, distinguishing "unknown" from "no contact".
+- **Why `fho_oscc-pnr_*.json` is skipped:** Across our 831 videos, its 65k state-change clips duplicate `fho_main`'s PNR frames (98% exact match); only its 12k negative ("no state change") clips are new.
+
+---
+
+### Derived Contact (`contact`)
+
+Only EPIC VISOR ships direct hand–object contact labels (on its `seg_sparse` manual frames). For HOI4D, `robot/data/contact.py` derives a 3D geometric proxy:
+
+- **Definition:** Minimum signed distance from a hand's 21 3D joints to each object's oriented 3D bounding box; `contact = distance < 0.01 m` (1 cm).
+- **Calibration:** Threshold verified on 40 rigid HOI4D sequences against action labels: **98–99%** in contact for carry / pick-up / put-down, **92%** grasp, **26%** reach-out, **32%** stop, **0%** rest.
+- **Caveat:** Boxes are amodal and skeletal joints sit inside the skin, so treat this as a proxy rather than ground truth.
+
+---
 
 ## 4. Using them
 
+### Direct loading (`EgoLoader`)
+
 ```python
 from robot.data import EgoLoader
-L = EgoLoader(modalities=["rgb", "depth", "seg", "audio", "imu", "gaze", "scene"])
+
+L = EgoLoader(modalities=["rgb", "depth", "seg", "audio", "imu", "gaze", "scene", "mesh"])
 clip = L.load_clip("hoi4d", seq_id, frame_indices)
-clip.depth          # (T,H,W) metres      clip.seg   (T,H,W) uint8 ids
-clip.audio          # (S,C) float32       clip.audio_sr
-clip.scene          # ScenePoints(xyz, rgb, label)
-clip.meshes         # {object_id: ObjectMesh(vertices, faces, points, normals, source)} ("mesh")
-clip.annotations.imu      # ImuTrack(t, accel, gyro, frame); .at(timestamps) -> (T,6), valid
-clip.annotations.gaze_2d  # (T,2) pixels, NaN when missing
-clip.annotations.hands["right"].bbox_2d  # (T,4) xyxy (Ego4D FHO)
+
+# HOI4D on-request modalities (None on datasets that lack them)
+clip.depth                 # (T, H, W) float32 metres (0 = no reading)
+clip.seg                   # (T, H, W) uint8 VOC instance ids
+clip.scene                 # ScenePoints(xyz, rgb, label, instance)
+clip.meshes                # {object_id: ObjectMesh(vertices, faces, points, normals, source)}
+
+# EPIC / Ego4D modalities (populated when loading from those datasets)
+clip.audio, clip.audio_sr  # (S, C) float32, sample rate in Hz
+clip.annotations.imu       # ImuTrack(t, accel, gyro, frame); .at(timestamps) -> ((T, 6), valid)
+clip.annotations.gaze_2d   # (T, 2) pixels, NaN when missing
+clip.annotations.hands["right"].bbox_2d  # (T, 4) xyxy pixels (Ego4D FHO key frames)
 ```
 
-Labels (hands, objects, camera, actions, hand boxes, gaze) always load. The `modalities`
-list only controls the heavy, on-request ones. A modality that a sequence lacks is simply
-`None`. Transforms (`Resize`, `CenterCrop`) resize depth and masks with nearest-neighbour
-sampling and move hand boxes and gaze with the image.
+- **Always loaded vs. on-request:** Label modalities (`hand_pose`, `hand_box`, `object_pose`, `object_box`, `camera_pose`, `intrinsics`, `actions`) always load and are always present in training batches. On-request modalities (`rgb`, `depth`, `seg`, `audio`, `imu`, `gaze`, `scene`, `mesh`, `contact`, `keyframes`) must be requested in `modalities` (note: `Ego4DAdapter.load_annotations` populates `clip.annotations.gaze_2d` eagerly, but `EgoClipDataset` still requires `"gaze"` in `data.modalities` to emit gaze tensors).
+- **Missing modalities:** Any requested modality that a sequence lacks is `None` on the `Clip`.
+- **Transforms:** `Resize` and `CenterCrop` resample `depth` and `seg` with nearest-neighbour interpolation and transform `K`, 2D keypoints, hand/object boxes, and `gaze_2d` consistently.
 
-For training, set `data.modalities` in the config (see
-[`configs/experiment/all_modalities.yaml`](../configs/experiment/all_modalities.yaml)).
-Sources can be filtered with `require_modalities: [depth]`. `EgoClipDataset` then adds these
-keys, always with the same shape so mixed-dataset batches collate:
+### Training batches (`EgoClipDataset`)
 
-| key | shape | note |
-|---|---|---|
-| `hand_bbox_2d`, `hand_bbox_valid` | (B,2,T,4), (B,2,T) | always present |
-| `depth`, `depth_valid` | (B,T,1,H,W) metres, (B,) | |
-| `seg`, `seg_valid` | (B,T,H,W) uint8, (B,) | |
-| `audio`, `audio_valid` | (B,C,S), (B,) | S = clip_len / fps × sample_rate |
-| `imu`, `imu_valid` | (B,T,6), (B,T) | accel then gyro, interpolated to frame times |
-| `imu_in_camera_frame`, `gravity_cam` | (B,), (B,3) | unit gravity (down) in the camera frame; zero unless the IMU is in the camera frame |
-| `gaze_2d`, `gaze_valid` | (B,T,2), (B,T) | |
-| `scene_points`, `scene_valid` | (B,N,6), (B,) | xyz (world) + rgb/255, N = `scene_points` |
-| `object_points`, `object_points_valid` | (B,O,P,6), (B,O) | surface xyz + normal in each object's frame (map with `obj_T_cam_obj`), P = `mesh_points` (1024) |
-| `contact`, `contact_dist`, `contact_valid` | (B,2,O,T) | hand × object × time |
-| `keyframe`, `keyframe_valid` | (B,2,T), (B,) | Ego4D FHO [contact onset, PNR] on their clip frames |
+Set `data.modalities` in your experiment YAML (see [`configs/experiment/all_modalities.yaml`](../configs/experiment/all_modalities.yaml)), and optionally filter sources with `require_modalities: [depth]`. `EgoClipDataset` emits fixed-shape tensors across datasets so default PyTorch collation works on mixed batches.
 
-Missing values are 0 in tensors. Always mask with the `*_valid` flags.
+In addition to the always-present label tensors documented in [DATA_FORMAT.md](DATA_FORMAT.md#as-torch-batches-egoclipdataset), requesting these modalities adds:
+
+| Modality | Keys | Shape / dtype | Notes |
+|---|---|---|---|
+| `rgb` | `frames` | `(B, T, 3, H, W)` float32 | `[0, 1]` |
+| `hand_box` *(always)* | `hand_bbox_2d`, `hand_bbox_valid` | `(B, 2, T, 4)`, `(B, 2, T)` | Always present; Ego4D FHO key frames |
+| `depth` | `depth`, `depth_valid` | `(B, T, 1, H, W)` float32, `(B,)` | Metres (`0` = no reading) |
+| `seg` | `seg`, `seg_valid` | `(B, T, H, W)` uint8, `(B,)` | VOC instance IDs |
+| `audio` | `audio`, `audio_valid` | `(B, C, S)` float32, `(B,)` | `S = round(clip_len / fps × sample_rate)` (requires `fps` in config) |
+| `imu` | `imu`, `imu_valid` | `(B, T, 6)`, `(B, T)` | `[accel, gyro]` interpolated to frame times |
+| `imu` | `imu_in_camera_frame`, `gravity_cam` | `(B,)`, `(B, 3)` | Unit gravity (down) in camera frame; zero if `frame != "camera"` |
+| `gaze` | `gaze_2d`, `gaze_valid` | `(B, T, 2)`, `(B, T)` | Pixels in resized/cropped coordinates |
+| `scene` | `scene_points`, `scene_valid` | `(B, N, 6)`, `(B,)` | `xyz` (world) + `rgb / 255`; `N = scene_points` (default `8192`) |
+| `mesh` | `object_points`, `object_points_valid` | `(B, O, P, 6)`, `(B, O)` | Surface `xyz` + normal in each object's frame (apply `obj_T_cam_obj`); `P = mesh_points` (default `1024`) |
+| `contact` | `contact`, `contact_dist`, `contact_valid` | `(B, 2, O, T)` bool / float32 / bool | Hand × object × time; distance in metres |
+| `keyframes` | `keyframe`, `keyframe_valid` | `(B, 2, T)` bool, `(B,)` bool | Ego4D FHO `[contact onset, PNR]` on clip frames |
+
+> **Masking rule:** Missing values (`NaN` or absent modalities) are filled with `0` in tensors. Always mask losses and metrics with the corresponding `*_valid` flags.
+
+### Useful CLI commands
 
 ```bash
-python scripts/example_dataloader.py configs/experiment/all_modalities.yaml   # one mixed batch
-robot modalities                                                           # coverage table
-robot export --dataset hoi4d --modalities rgb depth seg scene --limit 1 --out exports/demo
+python scripts/example_dataloader.py configs/experiment/all_modalities.yaml   # test one mixed batch
+robot modalities                                                              # live per-dataset coverage
+robot prepare --dataset hoi4d                                                 # pre-build CAD mesh caches
+robot prepare --dataset epic_kitchens                                         # pre-build IMU & VISOR caches
+robot export --dataset hoi4d --modalities rgb depth seg scene mesh --limit 1 --out exports/demo
 ```
+
+---
 
 ## 5. In the viewer
 
-`scripts/viewer.sh start` (http://100.121.118.8:8765). There is an Ego4D tab now. Per
-sequence it shows modality badges, dashed modality filter chips in the sidebar, hand boxes
-(Ego4D FHO), a gaze ring, an IMU plot with a playhead, depth or mask overlays when paused
-(layer buttons "depth (paused)" / "masks (paused)"), and for HOI4D the CAD mesh of each object
-or part, posed by `T_cam_obj` and shaded (layer "object mesh (CAD)", from `/api/mesh/hoi4d`).
+Start the web viewer on `amdserver`:
 
-Added 2026-11-18:
-- **hand mesh (MANO)**: the 778-vertex MANO surface from the labelled parameters
-  (`/api/sequence/{ds}/{sid}/handmesh`, int16 0.1 mm), painted in one depth sort with the CAD
-  meshes so hands occlude objects correctly. It turns pink while the hand is in contact.
-- **contact (derived)**: the same distance and 1 cm threshold as the `contact` tensors. A hand
-  in contact is labelled with the object and distance, the object's box turns pink, and a pink
-  lane under the timeline marks contact frames.
-- **contact / PNR frames** (Ego4D): yellow (contact onset) and red (PNR) ticks on the timeline,
-  and a banner within ±2 frames of each.
-- **scene cloud** (HOI4D, off by default): 60k points of the 3Dseg cloud projected with the
-  frame's camera pose, z-buffered, coloured by semantic label. The ~1 in 5 misregistered
-  sequences (section 3) are obvious here, e.g. `ZY20210800001-H1-C1-N19-S100-s02-T1`.
-Added 2026-11-19:
-- **masks (VISOR)** and **mask names** (EPIC, 53 videos): filled polygons per entity (hands in
-  the usual left cyan / right orange), drawn while playing on interpolated runs and on manual
-  frames. On manual frames a hand's label names what it touches ("right hand ● knife") and the
-  hand and touched mask get pink outlines. A banner says "manual (GT)" or "interpolated". The
-  bottom timeline lane shows interpolated runs (purple) and manual frames (white ticks); keys
-  `,` / `.` and the buttons in the "Masks (VISOR)" card jump between manual frames, which are
-  single frames and invisible at playback speed. Sidebar chip `seg_sparse` filters to them.
-- **⧉ split view** (key `v`, paused only): the depth or mask image in its own pane beside the
-  video at full opacity, with a 0.2–2.0 m turbo colour bar for depth. With both layers on, depth
-  goes to the pane and masks stay on the video.
+```bash
+scripts/viewer.sh start   # serves http://100.121.118.8:8765
+```
 
-Added 2026-11-20:
-- **▣ video** (key `b`): hides the RGB video so only the overlays draw, on black. A depth or
-  mask image drawn on the main stage then shows at full opacity instead of 55%. Playback,
-  seeking and the timeline keep working; the video element is only made invisible.
+### Navigation & filtering
+- Dataset tabs for **HOI4D**, **EPIC-KITCHENS**, and **Ego4D**.
+- Per-sequence modality badges and dashed sidebar filter chips (including `seg_sparse` for EPIC VISOR videos).
+
+### Overlays & inspection panels
+
+| Dataset / feature | Viewer layer or panel | Details |
+|---|---|---|
+| **HOI4D CAD & MANO meshes** | `object mesh (CAD)`, `hand mesh (MANO)` | Shaded CAD objects/parts posed by `T_cam_obj` (`/api/mesh/{dataset}?path=...`) painted in a single depth sort with 778-vertex MANO hand surfaces (`/api/sequence/{ds}/{sid}/handmesh`, `int16` 0.1 mm) for accurate occlusion. Hand meshes turn pink while in contact. |
+| **HOI4D derived contact** | `contact (derived)` | Same 1 cm distance threshold as the `contact` tensors. Labels touching hands with the object name and distance, highlights the object's 3D box in pink, and adds a pink contact lane below the timeline. |
+| **HOI4D depth & masks** | `depth (paused)`, `masks (paused)` | Rendered per frame while paused (`/api/modality/{ds}/{sid}/{kind}/{index}.png`). Depth uses a 0.2–2.0 m turbo colour map. |
+| **HOI4D scene cloud** | `scene cloud` *(off by default)* | Projects 60k points from `3Dseg/label.pcd` using each frame's camera pose, z-buffered and coloured by semantic label. Useful for spotting the ~1 in 5 misregistered sequences (e.g. `ZY20210800001-H1-C1-N19-S100-s02-T1`). |
+| **EPIC VISOR masks & contact** | `masks (VISOR)`, `mask names`, *Masks (VISOR)* card | Filled per-entity polygons (left hand cyan, right hand orange) across interpolated runs and manual frames. Manual frames show touched-object labels (`"right hand ● knife"`), pink outlines on hand + touched object, and a `"◆ VISOR manual (GT) frame"` / `"VISOR interpolated"` banner. Timeline bottom lane marks interpolated runs (purple) and manual frames (white ticks). |
+| **Ego4D FHO & gaze** | `hand 2D box`, `object 2D box`, `contact / PNR frames`, `gaze` | Draws FHO bounding boxes on key frames, a gaze target ring, yellow (contact onset) and red (PNR) timeline ticks, and a banner within ±2 frames of each key frame. |
+| **IMU plot** | *IMU* card | Displays bin-averaged accelerometer and gyroscope traces (EPIC & Ego4D) with a synchronised playhead. |
+
+### Display controls & shortcuts
+
+| Control | Key | Behaviour |
+|---|---|---|
+| **Play / Pause** | `Space` | Toggle video playback. |
+| **Step frame / 1 s** | `←` / `→`, `Shift+←` / `Shift+→` | Step by 1 frame or 1 second. |
+| **Jump actions** | `[` / `]` | Jump to previous / next annotated action. |
+| **Jump VISOR GT frames** | `,` / `.` | Jump between manual VISOR GT frames (also buttons in the *Masks (VISOR)* card). |
+| **⧉ split view** *(paused only)* | `v` | Shows paused depth or masks at full opacity in a side pane (with a 0.2–2.0 m turbo bar for depth). If both layers are on, depth moves to the side pane and masks stay on the video. Turning split view on with neither active automatically enables `depth (paused)` when available. |
+| **▣ video** | `b` | Hides the RGB video so overlays draw on black; any depth/mask image on the main stage displays at 100% opacity instead of 55%. Playback, seeking, and timeline remain active. |

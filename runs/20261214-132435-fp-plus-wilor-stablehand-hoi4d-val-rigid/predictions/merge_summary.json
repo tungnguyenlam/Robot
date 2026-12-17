@@ -1,0 +1,10 @@
+{
+  "hands_dir": "/home/nguyenlt/Programming/Robot/runs/20261206-172514-wilor-stablehand-hoi4d-val/predictions",
+  "objects_dir": "/home/nguyenlt/Programming/Robot/runs/20261214-132435-foundationpose-hoi4d-val-rigid/predictions",
+  "out_dir": "/home/nguyenlt/Programming/Robot/runs/20261214-132435-fp-plus-wilor-stablehand-hoi4d-val-rigid/predictions",
+  "intersection_only": true,
+  "total_written": 30,
+  "merged_both": 30,
+  "hands_only": 0,
+  "objects_only": 0
+}

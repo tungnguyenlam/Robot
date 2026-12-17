@@ -1,0 +1,68 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "35b10335-0485-4d1f-8fa2-d4aeab8a022c",
+    "video_path": "v2/full_scale/35b10335-0485-4d1f-8fa2-d4aeab8a022c.mp4",
+    "fps": 30.0,
+    "num_frames": 174826,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 5827.533333333334,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Making Bricks",
+      "scenarios": [
+        "Making Bricks"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "iiith",
+      "split_fho": "val",
+      "size_mb": 1439,
+      "num_actions": 5591,
+      "num_narrations": 5162,
+      "num_fho": 429,
+      "num_contact_frames": 134
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

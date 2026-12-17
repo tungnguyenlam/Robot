@@ -1,0 +1,131 @@
+{
+  "schema": "month2-eval-splits-v1",
+  "description": "Deterministic stratified Month 2 evaluation splits: HOI4D quantitative (45 sequences across all 9 categories with hand pose, object pose, camera pose, CAD mesh, depth, and seg; plus 6-sequence smoke subset) and in-the-wild qualitative splits (8 EPIC-KITCHENS VISOR + 8 Ego4D FHO).",
+  "splits": {
+    "hoi4d_val": {
+      "dataset": "hoi4d",
+      "kind": "quantitative",
+      "summary": {
+        "num_sequences": 45,
+        "rigid": 30,
+        "articulated": 15,
+        "single_hand": 40,
+        "two_hand": 5,
+        "categories": 9
+      },
+      "sequences": [
+        {"sequence_id": "ZY20210800004-H4-C1-N41-S240-s01-T2", "category": "C1", "category_name": "ToyCar", "rigid": true, "hands": ["right"], "human": "H4", "task": "T2", "contact_frac": 0.74},
+        {"sequence_id": "ZY20210800001-H1-C1-N24-S100-s01-T2", "category": "C1", "category_name": "ToyCar", "rigid": true, "hands": ["right"], "human": "H1", "task": "T2", "contact_frac": 0.70},
+        {"sequence_id": "ZY20210800002-H2-C1-N32-S88-s01-T1", "category": "C1", "category_name": "ToyCar", "rigid": true, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800003-H3-C1-N48-S83-s05-T1", "category": "C1", "category_name": "ToyCar", "rigid": true, "hands": ["right"], "human": "H3", "task": "T1", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800001-H1-C1-N21-S99-s04-T1", "category": "C1", "category_name": "ToyCar", "rigid": true, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.73},
+
+        {"sequence_id": "ZY20210800002-H2-C2-N39-S30-s05-T3", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H2", "task": "T3", "contact_frac": 0.90},
+        {"sequence_id": "ZY20210800001-H1-C2-N40-S213-s05-T5", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H1", "task": "T5", "contact_frac": 0.86},
+        {"sequence_id": "ZY20210800004-H4-C2-N44-S364-s05-T6", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H4", "task": "T6", "contact_frac": 0.78},
+        {"sequence_id": "ZY20210800003-H3-C2-N34-S217-s03-T1", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H3", "task": "T1", "contact_frac": 0.71},
+        {"sequence_id": "ZY20210800001-H1-C2-N28-S92-s03-T2", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H1", "task": "T2", "contact_frac": 0.87},
+
+        {"sequence_id": "ZY20210800002-H2-C5-N29-S263-s05-T4", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T4", "contact_frac": 0.54},
+        {"sequence_id": "ZY20210800004-H4-C5-N23-S109-s04-T5", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H4", "task": "T5", "contact_frac": 0.70},
+        {"sequence_id": "ZY20210800001-H1-C5-N46-S57-s05-T2", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H1", "task": "T2", "contact_frac": 0.68},
+        {"sequence_id": "ZY20210800002-H2-C5-N39-S268-s05-T6", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T6", "contact_frac": 0.61},
+        {"sequence_id": "ZY20210800002-H2-C5-N20-S255-s05-T1", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.62},
+
+        {"sequence_id": "ZY20210800001-H1-C7-N44-S278-s04-T4", "category": "C7", "category_name": "Bowl", "rigid": true, "hands": ["right"], "human": "H1", "task": "T4", "contact_frac": 0.52},
+        {"sequence_id": "ZY20210800002-H2-C7-N16-S64-s03-T1", "category": "C7", "category_name": "Bowl", "rigid": true, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.67},
+        {"sequence_id": "ZY20210800004-H4-C7-N15-S56-s02-T1", "category": "C7", "category_name": "Bowl", "rigid": true, "hands": ["right"], "human": "H4", "task": "T1", "contact_frac": 0.63},
+        {"sequence_id": "ZY20210800001-H1-C7-N31-S278-s01-T4", "category": "C7", "category_name": "Bowl", "rigid": true, "hands": ["right"], "human": "H1", "task": "T4", "contact_frac": 0.62},
+        {"sequence_id": "ZY20210800001-H1-C7-N20-S270-s05-T1", "category": "C7", "category_name": "Bowl", "rigid": true, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.82},
+
+        {"sequence_id": "ZY20210800004-H4-C12-N27-S235-s01-T1", "category": "C12", "category_name": "Kettle", "rigid": true, "hands": ["right"], "human": "H4", "task": "T1", "contact_frac": 0.82},
+        {"sequence_id": "ZY20210800003-H3-C12-N18-S206-s05-T2", "category": "C12", "category_name": "Kettle", "rigid": true, "hands": ["right"], "human": "H3", "task": "T2", "contact_frac": 0.74},
+        {"sequence_id": "ZY20210800002-H2-C12-N26-S157-s02-T1", "category": "C12", "category_name": "Kettle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.58},
+        {"sequence_id": "ZY20210800001-H1-C12-N27-S165-s01-T1", "category": "C12", "category_name": "Kettle", "rigid": true, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800002-H2-C12-N11-S196-s03-T2", "category": "C12", "category_name": "Kettle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T2", "contact_frac": 0.88},
+
+        {"sequence_id": "ZY20210800003-H3-C13-N31-S200-s02-T2", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H3", "task": "T2", "contact_frac": 0.57},
+        {"sequence_id": "ZY20210800004-H4-C13-N33-S184-s02-T4", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H4", "task": "T4", "contact_frac": 0.61},
+        {"sequence_id": "ZY20210800001-H1-C13-N24-S136-s01-T1", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.54},
+        {"sequence_id": "ZY20210800002-H2-C13-N11-S124-s03-T1", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.48},
+        {"sequence_id": "ZY20210800001-H1-C13-N15-S179-s04-T4", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H1", "task": "T4", "contact_frac": 0.68},
+
+        {"sequence_id": "ZY20210800002-H2-C3-N14-S353-s02-T1", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.75},
+        {"sequence_id": "ZY20210800001-H1-C3-N33-S114-s05-T2", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H1", "task": "T2", "contact_frac": 0.75},
+        {"sequence_id": "ZY20210800004-H4-C3-N59-S374-s02-T1", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H4", "task": "T1", "contact_frac": 0.88},
+        {"sequence_id": "ZY20210800003-H3-C3-N33-S282-s04-T2", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H3", "task": "T2", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800003-H3-C3-N22-S277-s05-T2", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H3", "task": "T2", "contact_frac": 0.75},
+
+        {"sequence_id": "ZY20210800001-H1-C14-N34-S155-s03-T1", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.80},
+        {"sequence_id": "ZY20210800002-H2-C14-N19-S185-s05-T2", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H2", "task": "T2", "contact_frac": 0.61},
+        {"sequence_id": "ZY20210800004-H4-C14-N28-S177-s02-T1", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H4", "task": "T1", "contact_frac": 0.62},
+        {"sequence_id": "ZY20210800003-H3-C14-N33-S334-s01-T1", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H3", "task": "T1", "contact_frac": 0.81},
+        {"sequence_id": "ZY20210800003-H3-C14-N36-S334-s02-T1", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H3", "task": "T1", "contact_frac": 0.73},
+
+        {"sequence_id": "ZY20210800002-H2-C20-N15-S273-s03-T3", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H2", "task": "T3", "contact_frac": 0.89},
+        {"sequence_id": "ZY20210800003-H3-C20-N11-S284-s01-T3", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H3", "task": "T3", "contact_frac": 0.82},
+        {"sequence_id": "ZY20210800004-H4-C20-N41-S301-s05-T3", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H4", "task": "T3", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800001-H1-C20-N27-S292-s03-T3", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H1", "task": "T3", "contact_frac": 0.87},
+        {"sequence_id": "ZY20210800002-H2-C20-N12-S271-s03-T1", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H2", "task": "T1", "contact_frac": 0.88}
+      ]
+    },
+    "hoi4d_smoke": {
+      "dataset": "hoi4d",
+      "kind": "quantitative",
+      "summary": {
+        "num_sequences": 6,
+        "rigid": 3,
+        "articulated": 3,
+        "single_hand": 5,
+        "two_hand": 1,
+        "categories": 6
+      },
+      "sequences": [
+        {"sequence_id": "ZY20210800002-H2-C2-N39-S30-s05-T3", "category": "C2", "category_name": "Mug", "rigid": true, "hands": ["right"], "human": "H2", "task": "T3", "contact_frac": 0.90},
+        {"sequence_id": "ZY20210800002-H2-C5-N29-S263-s05-T4", "category": "C5", "category_name": "Bottle", "rigid": true, "hands": ["right"], "human": "H2", "task": "T4", "contact_frac": 0.54},
+        {"sequence_id": "ZY20210800003-H3-C13-N31-S200-s02-T2", "category": "C13", "category_name": "Knife", "rigid": true, "hands": ["right"], "human": "H3", "task": "T2", "contact_frac": 0.57},
+        {"sequence_id": "ZY20210800002-H2-C3-N14-S353-s02-T1", "category": "C3", "category_name": "Laptop", "rigid": false, "hands": ["right"], "human": "H2", "task": "T1", "contact_frac": 0.75},
+        {"sequence_id": "ZY20210800001-H1-C14-N34-S155-s03-T1", "category": "C14", "category_name": "TrashCan", "rigid": false, "hands": ["right"], "human": "H1", "task": "T1", "contact_frac": 0.80},
+        {"sequence_id": "ZY20210800004-H4-C20-N41-S301-s05-T3", "category": "C20", "category_name": "Chair", "rigid": false, "hands": ["left", "right"], "human": "H4", "task": "T3", "contact_frac": 0.87}
+      ]
+    },
+    "epic_qual": {
+      "dataset": "epic_kitchens",
+      "kind": "qualitative",
+      "summary": {
+        "num_sequences": 8,
+        "participants": ["P01", "P02", "P03", "P04", "P05"],
+        "requires_modality": "seg_sparse"
+      },
+      "sequences": [
+        {"sequence_id": "P01_107", "participant": "P01", "visor_split": "val", "has_imu": true, "num_actions": 62},
+        {"sequence_id": "P02_09", "participant": "P02", "visor_split": "val", "has_imu": false, "num_actions": 573},
+        {"sequence_id": "P02_02", "participant": "P02", "visor_split": "val", "has_imu": false, "num_actions": 89},
+        {"sequence_id": "P03_10", "participant": "P03", "visor_split": "val", "has_imu": true, "num_actions": 41},
+        {"sequence_id": "P03_120", "participant": "P03", "visor_split": "val", "has_imu": true, "num_actions": 256},
+        {"sequence_id": "P04_13", "participant": "P04", "visor_split": "val", "has_imu": true, "num_actions": 41},
+        {"sequence_id": "P04_06", "participant": "P04", "visor_split": "val", "has_imu": true, "num_actions": 117},
+        {"sequence_id": "P05_01", "participant": "P05", "visor_split": "train", "has_imu": true, "num_actions": 49}
+      ]
+    },
+    "ego4d_qual": {
+      "dataset": "ego4d",
+      "kind": "qualitative",
+      "summary": {
+        "num_sequences": 8,
+        "split_fho": "val",
+        "requires_modalities": ["keyframes", "hand_box", "object_box"]
+      },
+      "sequences": [
+        {"sequence_id": "a00c0367-4ed0-4e47-962c-62b4121ae0d2", "split_fho": "val", "scenario": "Carpenter", "num_contact_frames": 100, "num_fho": 146},
+        {"sequence_id": "9fabfbc8-1d5c-495e-9bb2-03795f0145ae", "split_fho": "val", "scenario": "Cooking", "num_contact_frames": 35, "num_fho": 58},
+        {"sequence_id": "b493e8e3-4e18-4480-8e63-c21e25bf99f7", "split_fho": "val", "scenario": "Baker", "num_contact_frames": 26, "num_fho": 37},
+        {"sequence_id": "46fe43da-974a-4212-ad44-b98c30296909", "split_fho": "val", "scenario": "Grocery shopping indoors", "num_contact_frames": 35, "num_fho": 74},
+        {"sequence_id": "030c7542-09a7-42a1-a406-05ad4f397341", "split_fho": "val", "scenario": "Farmer", "num_contact_frames": 18, "num_fho": 36},
+        {"sequence_id": "52b99e0c-0f75-43fd-abbb-84ae2389c9c4", "split_fho": "val", "scenario": "Cleaning / laundry", "num_contact_frames": 9, "num_fho": 12},
+        {"sequence_id": "f0164f5d-c87e-4296-9e20-2166586c1ebd", "split_fho": "val", "scenario": "Construction / renovation", "num_contact_frames": 35, "num_fho": 74},
+        {"sequence_id": "35b10335-0485-4d1f-8fa2-d4aeab8a022c", "split_fho": "val", "scenario": "Making Bricks", "num_contact_frames": 134, "num_fho": 429}
+      ]
+    }
+  }
+}

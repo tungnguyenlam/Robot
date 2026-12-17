@@ -49,13 +49,20 @@ const LAYERS = [
   { key: "axes", label: "object axes", color: "#ff5d5d", on: false, needs: "has_object_pose" },
   { key: "depth", label: "depth (paused)", color: "#3be0c0", on: false, mod: "depth" },
   { key: "seg", label: "masks (paused)", color: "#b04cff", on: false, mod: "seg" },
+  { key: "pred_hands", label: "pred hands", color: "#00f5d4", on: true, pred: true },
+  { key: "pred_mesh", label: "pred hand mesh", color: "#ff3df0", on: false, pred: true },
+  { key: "pred_objects", label: "pred objects", color: "#ffe066", on: true, pred: true },
+  { key: "pred_err", label: "err vectors", color: "#ff5d8f", on: true, pred: true },
 ];
 const hasMod = (m, k) => (m.modalities || []).includes(k);
 const HAND_SIDES = ["left", "right"];
+const ERR_JOINTS = [0, 4, 8, 12, 16, 20];  // wrist + 5 fingertips
 
 const S = {
   datasets: [], ds: null, q: "", require: new Set(), mods: new Set(), tags: {}, offset: 0, total: 0,
-  seq: null, frame: 0, chunks: new Map(), pending: new Set(), meshes: new Map(), handMesh: new Map(), handFaces: null, scene: null, keyframes: [], hideVideo: false, layers: Object.fromEntries(LAYERS.map((l) => [l.key, l.on])),
+  seq: null, frame: 0, chunks: new Map(), pending: new Set(), meshes: new Map(), handMesh: new Map(), handFaces: null, scene: null, keyframes: [], hideVideo: false,
+  predRuns: [], predRunId: "", pred: null, predHandMesh: null,
+  layers: Object.fromEntries(LAYERS.map((l) => [l.key, l.on])),
 };
 
 // ─────────────────────────────── datasets ───────────────────────────────
@@ -175,6 +182,8 @@ function markActive() {
 async function openSequence(dataset, sid, startFrame = 0) {
   const seq = await api(`/api/sequence/${dataset}/${encodeURIComponent(sid)}`);
   S.seq = seq; S.chunks = new Map(); S.pending = new Set(); S.frame = 0; S.handMesh = new Map(); S.scene = null;
+  S.predRuns = []; S.predRunId = ""; S.pred = null; S.predHandMesh = null;
+  $("#pred-card").hidden = true;
   // FHO critical frames (Ego4D): contact onset and point of no return, from the actions.
   S.keyframes = seq.actions.flatMap((a) => Object.entries(KEYFRAME_KINDS).flatMap(([k, d]) => {
     const f = a.extra?.critical_frames?.[k];
@@ -203,6 +212,7 @@ async function openSequence(dataset, sid, startFrame = 0) {
   $("#clip-strip").replaceChildren(); $("#clip-info").replaceChildren();
   markActive();
   ensureChunk(0);
+  loadPredRuns(dataset, sid);
 }
 
 function renderMeta(m) {
@@ -231,7 +241,8 @@ function renderValidity() {
   // Coverage strip: hands (orange or cyan) over objects (green), from the loaded chunks.
   const { meta } = S.seq, n = meta.num_frames;
   const hasC = [...S.chunks.values()].some((ch) => ch.contact);
-  const H = hasC ? 10 : 7;
+  const hasPred = !!(S.pred && S.pred.frame_indices?.length);
+  const H = (hasC ? 10 : 7) + (hasPred ? 4 : 0);
   const c = el("canvas", { width: 1200, height: H, style: `width:100%;height:${H}px;display:block` });
   $("#tl-valid").style.height = `${H}px`;
   const ctx = c.getContext("2d");
@@ -252,6 +263,12 @@ function renderValidity() {
     for (const [a, b] of P.interpolated) ctx.fillRect((a / n) * 1200, 1, Math.max(((b - a + 1) / n) * 1200, 1), H - 2);
     ctx.fillStyle = "#fff";
     for (const f of P.manual) ctx.fillRect((f / n) * 1200, 0, 1.5, H);
+  }
+  // Prediction coverage highlight band along the bottom of the validity strip.
+  if (hasPred) {
+    ctx.fillStyle = "#00f5d4";
+    const w = Math.max(1200 / n, 1.2);
+    for (const f of S.pred.frame_indices) ctx.fillRect((f / n) * 1200, H - 3, w, 3);
   }
   $("#tl-valid").replaceChildren(c);
 }
@@ -321,7 +338,8 @@ async function ensureChunk(frame) {
 function buildLayers() {
   // depth/seg toggles redraw the paused overlay immediately.
   $("#layers").replaceChildren(...LAYERS.map((l) => el("button", {
-    class: `layer ${S.layers[l.key] ? "" : "off"}`, "data-key": l.key,
+    class: `layer ${l.pred ? "pred " : ""}${S.layers[l.key] ? "" : "off"}`, "data-key": l.key,
+    hidden: l.pred ? !S.pred : undefined,
     onclick: (e) => { S.layers[l.key] = !S.layers[l.key]; e.currentTarget.classList.toggle("off"); draw(); },
   }, el("i", { style: `background:${l.color}` }), l.label)));
   if (S.seq) updateLayers(S.seq.meta);
@@ -331,16 +349,30 @@ function updateLayers(m) {
   for (const l of LAYERS) {
     const b = document.querySelector(`#layers [data-key="${l.key}"]`);
     if (!b) continue;
+    if (l.pred) {
+      b.hidden = !S.pred;
+      if (!S.pred) continue;
+      const pHands = Object.keys(S.pred.hands || {}).length > 0;
+      const pMano = Object.values(S.pred.hands || {}).some((h) => h.has_mano);
+      const pObjs = (S.pred.objects || []).length > 0;
+      const ok = l.key === "pred_hands" ? pHands
+        : l.key === "pred_mesh" ? (pMano && !!m.intrinsics)
+        : l.key === "pred_objects" ? pObjs
+        : l.key === "pred_err" ? (pHands && !!m.has_hand_pose) : true;
+      b.disabled = !ok; b.classList.toggle("na", !ok);
+      b.title = ok ? "" : `No ${l.label} in this prediction run`;
+      continue;
+    }
     // `needs` = a has_* flag; `mod` = a modality name from the index (v1.1).
     const ok = l.needs ? !!m[l.needs] : l.mod ? (m.modalities || []).includes(l.mod) : true;
     b.disabled = !ok; b.classList.toggle("na", !ok);
     b.title = ok ? "" : `No ${(l.needs ? l.needs.slice(4) : l.mod).replace("_", " ")} in this sequence`;
   }
   const pose = m.has_hand_pose || m.has_object_pose || (m.modalities || []).some((k) => ["hand_box", "object_box", "gaze", "seg_sparse"].includes(k));
-  $("#overlay-note").textContent = pose ? "" : m.has_actions
+  $("#overlay-note").textContent = (pose || S.pred) ? "" : m.has_actions
     ? "No pose annotations: only action labels (top-left + timeline)"
     : "No annotations for this sequence";
-  $("#timeline").classList.toggle("no-pose", !pose);
+  $("#timeline").classList.toggle("no-pose", !pose && !S.pred);
 }
 
 function draw() {
@@ -371,69 +403,75 @@ function draw() {
     if (p && d) { d.setAttribute("cx", p[0]); d.setAttribute("cy", p[1]); }
   }
   // Overlays
+  updatePredLive(f);
   const start = Math.floor(f / CHUNK) * CHUNK, ch = S.chunks.get(start);
-  if (!ch) { ensureChunk(f); return; }
-  if (f + 60 >= start + CHUNK && f + 60 < m.num_frames) ensureChunk(start + CHUNK);
-  const i = f - ch.start, s = cv.width / m.width;
+  if (!ch) ensureChunk(f);
+  if (ch && f + 60 >= start + CHUNK && f + 60 < m.num_frames) ensureChunk(start + CHUNK);
+  const s = cv.width / m.width;
   const P = (p) => [p[0] * s, p[1] * s];
   const lw = Math.max(1.5, 2 * s * dpr);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  const touch = Object.fromEntries(HAND_SIDES.map((sd) => [sd, S.layers.contact ? contactAt(ch, sd, i) : null]));
-  const touched = new Set(Object.values(touch).filter(Boolean).map((c) => c.o));
+  let nBanners = 0;
+  if (ch) {
+    const i = f - ch.start;
+    const touch = Object.fromEntries(HAND_SIDES.map((sd) => [sd, S.layers.contact ? contactAt(ch, sd, i) : null]));
+    const touched = new Set(Object.values(touch).filter(Boolean).map((c) => c.o));
 
-  if (S.layers.scene && hasMod(m, "scene") && m.intrinsics) drawScene(ctx, ch, i, m, s);
-  if ((S.layers.mesh || S.layers.handmesh) && m.intrinsics) {
-    // Object and hand triangles share one painter's sort, so hands occlude objects correctly.
-    // Opaque faces on an offscreen canvas, then one translucent blit (no alpha build-up).
-    const tris = [];
-    if (S.layers.mesh) for (const o of ch.objects) if (o.valid[i] && o.mesh_path && o.T_cam_obj?.[i]?.[0]?.[0] != null) meshTris(tris, o, i, m, s);
-    if (S.layers.handmesh && m.has_hand_pose) handTris(tris, ch, i, m, s, touch);
-    if (tris.length) {
-      const mc = S.meshCv || (S.meshCv = document.createElement("canvas"));
-      if (mc.width !== cv.width || mc.height !== cv.height) { mc.width = cv.width; mc.height = cv.height; }
-      const mctx = mc.getContext("2d"); mctx.clearRect(0, 0, mc.width, mc.height);
-      paintTris(mctx, tris);
-      ctx.globalAlpha = 0.6; ctx.drawImage(mc, 0, 0); ctx.globalAlpha = 1;
+    if (S.layers.scene && hasMod(m, "scene") && m.intrinsics) drawScene(ctx, ch, i, m, s);
+    if ((S.layers.mesh || S.layers.handmesh) && m.intrinsics) {
+      // Object and hand triangles share one painter's sort, so hands occlude objects correctly.
+      // Opaque faces on an offscreen canvas, then one translucent blit (no alpha build-up).
+      const tris = [];
+      if (S.layers.mesh) for (const o of ch.objects) if (o.valid[i] && o.mesh_path && o.T_cam_obj?.[i]?.[0]?.[0] != null) meshTris(tris, o, i, m, s);
+      if (S.layers.handmesh && m.has_hand_pose) handTris(tris, ch, i, m, s, touch);
+      if (tris.length) {
+        const mc = S.meshCv || (S.meshCv = document.createElement("canvas"));
+        if (mc.width !== cv.width || mc.height !== cv.height) { mc.width = cv.width; mc.height = cv.height; }
+        const mctx = mc.getContext("2d"); mctx.clearRect(0, 0, mc.width, mc.height);
+        paintTris(mctx, tris);
+        ctx.globalAlpha = 0.6; ctx.drawImage(mc, 0, 0); ctx.globalAlpha = 1;
+      }
     }
+    nBanners = drawPolygons(ctx, ch, i, s, dpr);
+    ch.objects.forEach((o, oi) => {
+      if (!o.valid[i]) return;
+      if (S.layers.box3d && o.corners_2d[i][0][0] !== null) {
+        ctx.strokeStyle = touched.has(oi) ? CONTACT : "#a6e35a"; ctx.lineWidth = touched.has(oi) ? lw * 1.6 : lw;
+        ctx.beginPath();
+        for (const [a, b] of S.seq.box_edges) { const pa = P(o.corners_2d[i][a]), pb = P(o.corners_2d[i][b]); ctx.moveTo(...pa); ctx.lineTo(...pb); }
+        ctx.stroke();
+      }
+      if (S.layers.axes && o.axes_2d[i][0][0] !== null) {
+        const ax = o.axes_2d[i].map(P);
+        [["#ff5d5d", 1], ["#5dff7a", 2], ["#5d8bff", 3]].forEach(([c, k]) => { ctx.strokeStyle = c; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(...ax[0]); ctx.lineTo(...ax[k]); ctx.stroke(); });
+      }
+      if (S.layers.bbox && o.bbox_2d[i][0] !== null) {
+        const [x0, y0, x1, y1] = o.bbox_2d[i].map((x) => x * s);
+        ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = "#d6d6d6"; ctx.lineWidth = lw * 0.8;
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
+      }
+      if (S.layers.box3d || S.layers.bbox) {
+        const anchor = o.bbox_2d[i][0] !== null ? [o.bbox_2d[i][0] * s, o.bbox_2d[i][1] * s - 6 * dpr] : null;
+        if (anchor) label(ctx, `${o.label}${o.depth[i] ? ` · ${o.depth[i].toFixed(2)} m` : ""}`, anchor, "#a6e35a", dpr);
+      }
+    });
+    for (const [side, h] of Object.entries(ch.hands)) {
+      const color = side === "left" ? "#4cc3ff" : "#ff8a4c";
+      const hb = h.bbox_2d?.[i];
+      if (S.layers.handbox && hb && hb[0] !== null) {
+        const [x0, y0, x1, y1] = hb.map((x) => x * s);
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+        label(ctx, `${side} hand`, [x0, y0 - 6 * dpr], color, dpr);
+      }
+      if (!h.valid[i]) continue;
+      if (S.layers.hands) skeleton(ctx, h.joints_2d[i].map(P), color, lw, dpr);
+      if (S.layers.mano && h.mano_2d && h.mano_2d[i][0][0] !== null) skeleton(ctx, h.mano_2d[i].map(P), "#f05bd8", lw * 0.7, dpr * 0.7);
+      const c = touch[side], w = h.joints_2d[i][0];
+      if (c && w[0] !== null) label(ctx, `${side} ● ${ch.objects[c.o].label} ${(c.d * 100).toFixed(1)} cm`, [w[0] * s + 10 * dpr, w[1] * s + 18 * dpr], CONTACT, dpr);
+    }
+    drawGaze(ctx, ch, i, s, dpr);
   }
-  const nBanners = drawPolygons(ctx, ch, i, s, dpr);
-  ch.objects.forEach((o, oi) => {
-    if (!o.valid[i]) return;
-    if (S.layers.box3d && o.corners_2d[i][0][0] !== null) {
-      ctx.strokeStyle = touched.has(oi) ? CONTACT : "#a6e35a"; ctx.lineWidth = touched.has(oi) ? lw * 1.6 : lw;
-      ctx.beginPath();
-      for (const [a, b] of S.seq.box_edges) { const pa = P(o.corners_2d[i][a]), pb = P(o.corners_2d[i][b]); ctx.moveTo(...pa); ctx.lineTo(...pb); }
-      ctx.stroke();
-    }
-    if (S.layers.axes && o.axes_2d[i][0][0] !== null) {
-      const ax = o.axes_2d[i].map(P);
-      [["#ff5d5d", 1], ["#5dff7a", 2], ["#5d8bff", 3]].forEach(([c, k]) => { ctx.strokeStyle = c; ctx.lineWidth = lw * 1.3; ctx.beginPath(); ctx.moveTo(...ax[0]); ctx.lineTo(...ax[k]); ctx.stroke(); });
-    }
-    if (S.layers.bbox && o.bbox_2d[i][0] !== null) {
-      const [x0, y0, x1, y1] = o.bbox_2d[i].map((x) => x * s);
-      ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = "#d6d6d6"; ctx.lineWidth = lw * 0.8;
-      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]);
-    }
-    if (S.layers.box3d || S.layers.bbox) {
-      const anchor = o.bbox_2d[i][0] !== null ? [o.bbox_2d[i][0] * s, o.bbox_2d[i][1] * s - 6 * dpr] : null;
-      if (anchor) label(ctx, `${o.label}${o.depth[i] ? ` · ${o.depth[i].toFixed(2)} m` : ""}`, anchor, "#a6e35a", dpr);
-    }
-  });
-  for (const [side, h] of Object.entries(ch.hands)) {
-    const color = side === "left" ? "#4cc3ff" : "#ff8a4c";
-    const hb = h.bbox_2d?.[i];
-    if (S.layers.handbox && hb && hb[0] !== null) {
-      const [x0, y0, x1, y1] = hb.map((x) => x * s);
-      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-      label(ctx, `${side} hand`, [x0, y0 - 6 * dpr], color, dpr);
-    }
-    if (!h.valid[i]) continue;
-    if (S.layers.hands) skeleton(ctx, h.joints_2d[i].map(P), color, lw, dpr);
-    if (S.layers.mano && h.mano_2d && h.mano_2d[i][0][0] !== null) skeleton(ctx, h.mano_2d[i].map(P), "#f05bd8", lw * 0.7, dpr * 0.7);
-    const c = touch[side], w = h.joints_2d[i][0];
-    if (c && w[0] !== null) label(ctx, `${side} ● ${ch.objects[c.o].label} ${(c.d * 100).toFixed(1)} cm`, [w[0] * s + 10 * dpr, w[1] * s + 18 * dpr], CONTACT, dpr);
-  }
-  drawGaze(ctx, ch, i, s, dpr);
+  if (S.pred) drawPrediction(ctx, ch, ch ? f - ch.start : -1, f, m, s, lw, dpr);
   drawKeyframes(ctx, f, m, dpr, nBanners);
 }
 
@@ -754,7 +792,7 @@ function bindPlayer() {
   });
   window.addEventListener("resize", draw);
   document.addEventListener("keydown", (e) => {
-    if (!S.seq || e.target.tagName === "INPUT") return;
+    if (!S.seq || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
     if (e.code === "Space") { e.preventDefault(); v.paused ? v.play() : v.pause(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? seekTime(v.currentTime + 1) : step(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? seekTime(v.currentTime - 1) : step(-1); }
@@ -771,6 +809,7 @@ function bindPlayer() {
   $("#video-toggle").onclick = () => setVideo(S.hideVideo);
   $("#visor-prev").onclick = () => jumpVisor(-1);
   $("#visor-next").onclick = () => jumpVisor(1);
+  $("#pred-select").onchange = (e) => selectPredRun(e.target.value);
 }
 function seekFrame(f) {
   const m = S.seq.meta; f = Math.max(0, Math.min(m.num_frames - 1, f));
@@ -779,6 +818,229 @@ function seekFrame(f) {
 }
 const step = (d) => seekFrame(S.frame + d);
 const seekTime = (t) => seekFrame(Math.round(t * S.seq.meta.fps));
+
+// ─────────────────────────────── prediction overlays ───────────────────────────────
+async function loadPredRuns(dataset, sid) {
+  const sel = $("#pred-select"), badge = $("#pred-count"), status = $("#pred-status");
+  sel.replaceChildren(el("option", { value: "" }, "None (GT only)"));
+  badge.textContent = "…"; badge.classList.remove("has-runs");
+  status.textContent = "";
+  try {
+    const runs = await api(`/api/runs?dataset=${encodeURIComponent(dataset)}&sequence_id=${encodeURIComponent(sid)}`);
+    if (S.seq?.meta.sequence_id !== sid) return;
+    S.predRuns = runs;
+    for (const r of runs) {
+      const m = r.sequence_metrics?.mpjpe_m;
+      const lbl = `${r.run_id}${r.extractor ? ` · ${r.extractor}` : ""}${m != null ? ` (${(m * 1000).toFixed(1)} mm)` : ""}`;
+      sel.append(el("option", { value: r.run_id }, lbl));
+    }
+    badge.textContent = `${runs.length} ${runs.length === 1 ? "run" : "runs"}`;
+    badge.classList.toggle("has-runs", runs.length > 0);
+  } catch (e) {
+    if (S.seq?.meta.sequence_id !== sid) return;
+    badge.textContent = "0 runs";
+    status.textContent = "";
+  }
+}
+
+async function selectPredRun(runId) {
+  S.predRunId = runId; S.pred = null; S.predHandMesh = null;
+  const status = $("#pred-status"), m = S.seq?.meta;
+  if (!runId || !m) {
+    $("#pred-card").hidden = true;
+    status.textContent = "";
+    if (m) { updateLayers(m); renderValidity(); draw(); }
+    return;
+  }
+  status.textContent = "loading prediction…";
+  try {
+    const pred = await api(`/api/prediction/${encodeURIComponent(runId)}/${encodeURIComponent(m.dataset)}/${encodeURIComponent(m.sequence_id)}`);
+    if (S.seq?.meta.sequence_id !== m.sequence_id || S.predRunId !== runId) return;
+    pred.frameMap = new Map((pred.frame_indices || []).map((f, idx) => [f, idx]));
+    S.pred = pred;
+    status.textContent = "";
+    updateLayers(m);
+    renderPredCard();
+    renderValidity();
+    draw();
+  } catch (e) {
+    if (S.seq?.meta.sequence_id !== m.sequence_id || S.predRunId !== runId) return;
+    status.textContent = `failed: ${e.message}`;
+    $("#pred-card").hidden = true;
+  }
+}
+
+function fmtMm(v) { return v == null ? "–" : `${(v * 1000).toFixed(1)} mm`; }
+function fmtPct(v) { return v == null ? "–" : `${(v * 100).toFixed(1)}%`; }
+
+function renderPredCard() {
+  const card = $("#pred-card"), p = S.pred, m = S.seq?.meta;
+  if (!p || !m) { card.hidden = true; return; }
+  card.hidden = false;
+  const sm = p.sequence_metrics || {};
+  const stats = [
+    ["MPJPE", fmtMm(sm.mpjpe_m)],
+    ["PA-MPJPE", fmtMm(sm.pa_mpjpe_m)],
+    ["RTE", fmtMm(sm.rte_m)],
+    ["Penet.", fmtMm(sm.penetration_depth_m)],
+    ["Contact F1", fmtPct(sm.contact_f1)],
+    ["Acc err", sm.acc_err_mps2 != null ? `${Number(sm.acc_err_mps2).toFixed(2)}` : "–"],
+  ];
+  const spans = (p.windows || []).map(([a, b]) => `${a}–${b}`).join(", ");
+  const firstCov = p.frame_indices?.[0];
+  card.replaceChildren(
+    el("div", { class: "pred-head" },
+      el("h3", {}, "Prediction vs GT"),
+      el("div", { class: "spacer" }),
+      p.extractor ? el("span", { class: "badge yes" }, p.extractor) : null),
+    el("div", { class: "pred-run" }, p.run_id, p.split ? ` · ${p.split}` : ""),
+    el("div", { class: "pred-live" },
+      el("span", { id: "pred-cov-pill", class: "cov-pill" }, "–"),
+      el("span", { id: "pred-live-vals", class: "mono" }, "–")),
+    el("div", { class: "pred-grid" },
+      stats.map(([k, v]) => el("div", { class: "stat" }, el("div", { class: "v" }, v), el("div", { class: "k" }, k)))),
+    el("div", { class: "pred-foot" },
+      el("span", { class: "mono" }, `${p.frame_indices.length}/${m.num_frames} f${spans ? ` (${spans})` : ""}`),
+      firstCov !== undefined ? el("button", { id: "pred-jump", onclick: () => seekFrame(firstCov) }, `Jump #${firstCov}`) : null),
+  );
+  updatePredLive(S.frame);
+}
+
+function updatePredLive(f) {
+  const p = S.pred;
+  if (!p) return;
+  const pill = $("#pred-cov-pill"), vals = $("#pred-live-vals");
+  if (!pill || !vals) return;
+  const pi = p.frameMap?.get(f);
+  if (pi === undefined) {
+    pill.textContent = `#${f} not covered`;
+    pill.className = "cov-pill out";
+    vals.textContent = "–";
+    return;
+  }
+  pill.textContent = `#${f} covered`;
+  pill.className = "cov-pill in";
+  const mpjpe = p.per_frame?.mpjpe_mm?.[pi];
+  const rte = p.per_frame?.rte_mm?.[pi];
+  vals.textContent = mpjpe != null
+    ? `MPJPE ${mpjpe.toFixed(1)} · RTE ${rte != null ? rte.toFixed(1) : "–"} mm`
+    : "no GT hand";
+}
+
+function predHandMeshData() {
+  const p = S.pred, m = S.seq?.meta;
+  if (!p || !m) return null;
+  if (S.predHandMesh !== null) return typeof S.predHandMesh === "string" ? null : S.predHandMesh;
+  S.predHandMesh = "pending";
+  const runId = p.run_id, sid = m.sequence_id;
+  (S.handFaces ? Promise.resolve() : api("/api/hand_faces").then((r) => { S.handFaces = { left: Uint32Array.from(r.left), right: Uint32Array.from(r.right) }; }))
+    .then(() => fetch(`/api/prediction/${encodeURIComponent(runId)}/${encodeURIComponent(m.dataset)}/${encodeURIComponent(sid)}/handmesh`))
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => { if (S.pred?.run_id === runId && S.seq?.meta.sequence_id === sid) { S.predHandMesh = new Int16Array(b); draw(); } })
+    .catch(() => { if (S.pred?.run_id === runId && S.seq?.meta.sequence_id === sid) S.predHandMesh = "missing"; });
+  return null;
+}
+
+function drawPrediction(ctx, ch, i, f, m, s, lw, dpr) {
+  const p = S.pred;
+  const pi = p.frameMap?.get(f);
+  if (pi === undefined) return;
+  const P = (pt) => (pt && pt[0] !== null ? [pt[0] * s, pt[1] * s] : [null, null]);
+
+  // Optional predicted MANO hand mesh (translucent cyan/magenta).
+  if (S.layers.pred_mesh && m.intrinsics && Object.values(p.hands || {}).some((h) => h.has_mano)) {
+    const V = predHandMeshData();
+    if (V && S.handFaces) {
+      const T = V.length / (2 * MANO_V * 3), tris = [];
+      HAND_SIDES.forEach((side, si) => {
+        const off = (si * T + pi) * MANO_V * 3;
+        if (V[off] === -32768) return;
+        const X = new Float32Array(MANO_V * 3);
+        for (let k = 0; k < X.length; k++) X[k] = V[off + k] * 1e-4;
+        pushTris(tris, X, S.handFaces[side], m.intrinsics, s, side === "left" ? 170 : 305, 90);
+      });
+      if (tris.length) {
+        const mc = S.meshCv || (S.meshCv = document.createElement("canvas"));
+        if (mc.width !== ctx.canvas.width || mc.height !== ctx.canvas.height) { mc.width = ctx.canvas.width; mc.height = ctx.canvas.height; }
+        const mctx = mc.getContext("2d"); mctx.clearRect(0, 0, mc.width, mc.height);
+        paintTris(mctx, tris);
+        ctx.globalAlpha = 0.42; ctx.drawImage(mc, 0, 0); ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Predicted 3D object boxes (dashed gold).
+  if (S.layers.pred_objects) {
+    for (const o of p.objects || []) {
+      if (!o.valid[pi]) continue;
+      if (o.corners_2d?.[pi]?.[0]?.[0] !== null) {
+        ctx.save();
+        ctx.setLineDash([7 * dpr, 5 * dpr]);
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (const [a, b] of S.seq.box_edges) {
+          const pa = P(o.corners_2d[pi][a]), pb = P(o.corners_2d[pi][b]);
+          if (pa[0] !== null && pb[0] !== null) { ctx.moveTo(...pa); ctx.lineTo(...pb); }
+        }
+        ctx.stroke();
+        ctx.restore();
+        const c0 = P(o.corners_2d[pi][0]);
+        if (c0[0] !== null) label(ctx, `pred ${o.label}`, [c0[0], c0[1] - 6 * dpr], "#ffe066", dpr);
+      }
+    }
+  }
+
+  // Error vectors connecting GT -> Pred wrist and fingertips.
+  if (S.layers.pred_err && S.layers.pred_hands && S.layers.hands && ch && i >= 0) {
+    ctx.save();
+    ctx.strokeStyle = "#ff5d8f";
+    ctx.lineWidth = Math.max(1.2, lw * 0.75);
+    ctx.beginPath();
+    for (const side of HAND_SIDES) {
+      const ph = p.hands?.[side], gh = ch.hands?.[side];
+      if (!ph?.valid[pi] || !gh?.valid[i]) continue;
+      for (const j of ERR_JOINTS) {
+        const pg = P(gh.joints_2d[i][j]), pp = P(ph.joints_2d[pi][j]);
+        if (pg[0] !== null && pp[0] !== null) { ctx.moveTo(...pg); ctx.lineTo(...pp); }
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Predicted hand skeletons (dashed cyan/magenta + ringed joints).
+  if (S.layers.pred_hands) {
+    for (const [side, h] of Object.entries(p.hands || {})) {
+      if (!h.valid[pi]) continue;
+      const color = side === "left" ? "#00f5d4" : "#ff3df0";
+      const pts = h.joints_2d[pi].map(P);
+      predSkeleton(ctx, pts, color, lw, dpr);
+      const mpjpe = p.per_frame?.mpjpe_mm?.[pi];
+      const w = pts[0];
+      if (w[0] !== null) {
+        const tag = mpjpe != null ? `pred ${side} · ${mpjpe.toFixed(1)} mm` : `pred ${side}`;
+        label(ctx, tag, [w[0] + 8 * dpr, w[1] - 10 * dpr], color, dpr);
+      }
+    }
+  }
+}
+
+function predSkeleton(ctx, pts, color, lw, dpr) {
+  ctx.save();
+  ctx.setLineDash([6 * dpr, 4 * dpr]);
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+  S.seq.hand_parents.forEach((p, j) => { if (p >= 0 && pts[j][0] !== null && pts[p][0] !== null) { ctx.moveTo(...pts[p]); ctx.lineTo(...pts[j]); } });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(1.2, 1.5 * dpr);
+  pts.forEach((pt, j) => {
+    if (pt[0] === null) return;
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], (j % 4 === 0 ? 3.8 : 2.6) * dpr, 0, 7);
+    ctx.fillStyle = "rgba(10,12,15,.8)"; ctx.fill(); ctx.stroke();
+  });
+  ctx.restore();
+}
 
 // ─────────────────────────────── standard clip panel ───────────────────────────────
 async function runClip() {
