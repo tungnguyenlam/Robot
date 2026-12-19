@@ -4,7 +4,7 @@
 #   scripts/viewer.sh stop | status
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY=${EGO_PYTHON:-$HOME/miniforge3/envs/egograph/bin/python}
+PY=${EGO_PYTHON:-.venv/bin/python}
 PID=runs/viewer.pid LOG=runs/viewer.log
 mkdir -p runs
 running() { [[ -f $PID ]] && kill -0 "$(cat $PID)" 2>/dev/null; }

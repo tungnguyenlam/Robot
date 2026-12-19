@@ -2,7 +2,7 @@
 
 ```
 Robot/
-├── pyproject.toml               package "robot" (pip install -e ".[torch,web,dev]")
+├── pyproject.toml               package "robot" (uv sync --all-extras; uv.lock pins the env)
 ├── configs/
 │   ├── data/base.yaml           shared data defaults (clip_len, fps, transforms)
 │   └── experiment/*.yaml        one file per experiment; inherits with `_base_`

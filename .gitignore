@@ -241,5 +241,3 @@ runs/**/*.mp4
 # Locally exported standard-format clips
 exports/
 runs/**/viz/
-# Project uses conda envs, not uv
-uv.lock

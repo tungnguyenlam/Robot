@@ -21,12 +21,12 @@ This runbook produces the **FoundationPose + StableHand** decoupled HOI baseline
 
 ```bash
 # Smoke split (3 rigid sequences, 64 frames each)
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/export_month2_split.py \
+.venv/bin/python scripts/export_month2_split.py \
     --split hoi4d_smoke --rigid-only --max-frames 64 \
     --out /hdd/Robot/exports/m2_hoi4d_smoke_rigid
 
 # Validation split (30 rigid sequences, 128 frames each)
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/export_month2_split.py \
+.venv/bin/python scripts/export_month2_split.py \
     --split hoi4d_val --rigid-only --max-frames 128 \
     --out /hdd/Robot/exports/m2_hoi4d_val_rigid
 ```
@@ -114,13 +114,13 @@ Once FoundationPose predictions are downloaded (e.g. `runs/fp_hoi4d_val/predicti
 
 ```bash
 # 1. Merge StableHand hands + FoundationPose objects
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/merge_predictions.py \
+.venv/bin/python scripts/merge_predictions.py \
     --hands runs/<stablehand_run>/predictions \
     --objects runs/fp_hoi4d_val/predictions \
     --out runs/fp_plus_stablehand_hoi4d_val/predictions
 
 # 2. Evaluate jointly on HOI4D (computes hand, object RRE/RTE/ADD-S, PD, and Contact-F1)
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/eval_baseline.py \
+.venv/bin/python scripts/eval_baseline.py \
     --use-cache runs/fp_plus_stablehand_hoi4d_val/predictions \
     --split hoi4d_val --max-frames 128 --no-frames \
     --run-name fp-plus-stablehand-hoi4d-val
@@ -133,11 +133,11 @@ Once FoundationPose predictions are downloaded (e.g. `runs/fp_hoi4d_val/predicti
 Test the entire export → remote runner → merger → `eval_baseline.py` pipeline on `amdserver`:
 
 ```bash
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/run_foundationpose_remote.py \
+.venv/bin/python scripts/run_foundationpose_remote.py \
     --export-dir /hdd/Robot/exports/m2_hoi4d_smoke_rigid \
     --out-preds /tmp/fp_mock_preds --mock --no-resume
 
-/home/nguyenlt/miniforge3/envs/egograph/bin/python scripts/merge_predictions.py \
+.venv/bin/python scripts/merge_predictions.py \
     --hands /hdd/Robot/exports/m2_hoi4d_smoke_rigid/clips \
     --objects /tmp/fp_mock_preds \
     --out /tmp/fp_merged_preds --intersection-only

@@ -16,9 +16,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-torch = ["torch>=2.1", "smplx>=0.1.28"]   # torch clip dataset + MANO forward kinematics
+# torch clip dataset + MANO forward kinematics. The official MANO .pkl files store chumpy
+# arrays, so smplx needs chumpy to load them (pinned to a numpy-2-compatible git commit below).
+torch = ["torch>=2.9", "smplx>=0.1.28", "chumpy"]
 web = ["fastapi>=0.110", "uvicorn>=0.29"]
-dev = ["pytest>=8"]
+viz = ["matplotlib>=3.8", "opencv-python-headless>=4.9"]  # sweep figures; faster VISOR polygons
+dev = ["pytest>=8", "httpx2"]  # httpx2: starlette TestClient
+
+[dependency-groups]
+# Installed by default with `uv sync`. Notebooks under src/notebooks need pandas/matplotlib.
+dev = ["pytest>=8", "httpx2", "ipykernel", "pandas", "matplotlib>=3.8", "seaborn", "nbstripout"]
 
 [project.scripts]
 robot = "robot.cli:main"
@@ -28,6 +35,22 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 robot = ["viewer/static/*"]
+
+[tool.uv]
+# Bump torch by editing the index below (cu130 wheels cover the RTX 5060 Ti, sm_120).
+# The per-baseline envs (stablehand, wilor) stay in conda; see README.
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux'" }]
+chumpy = { git = "https://github.com/mattloper/chumpy", rev = "580566eafc9ac68b2614b64d6f7aaa84eebb70da" }
+
+[tool.uv.extra-build-dependencies]
+chumpy = ["pip"]  # its setup.py imports pip but does not declare it
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

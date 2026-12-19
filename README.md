@@ -8,14 +8,20 @@ extraction, plus a web viewer for the datasets.
 ## Quick start (amdserver, where the data lives)
 
 ```bash
-conda activate egograph                 # torch 2.14 + ROCm; made by cloning the stablehand env
-pip install -e ".[torch,web,dev]"
-robot status                         # what is downloaded and indexed
-robot index --dataset all            # build sequence indexes (about 1 min)
+uv sync --all-extras                    # .venv: Python 3.12, torch + CUDA 13.0 (RTX 5060 Ti), robot editable
+source .venv/bin/activate.fish          # or prefix commands with `uv run`
+robot status                            # what is downloaded and indexed
+robot index --dataset all               # build sequence indexes (about 1 min)
 scripts/viewer.sh start                 # http://100.121.118.8:8765 over Tailscale
 pytest -q                               # unit tests and data checks
 python scripts/example_dataloader.py    # one mixed HOI4D + EPIC torch batch
 ```
+
+`pyproject.toml` and the committed `uv.lock` define the environment: the torch wheel comes from
+the PyTorch `cu130` index on Linux, and `chumpy` (needed to unpickle the official MANO files) is
+pinned to a numpy-2-compatible git commit. The baselines keep their own conda envs, because
+each upstream repo pins its own stack: `~/miniforge3/envs/stablehand` and `~/miniforge3/envs/wilor`
+(both torch 2.14.1+cu130). The extractors call them through a subprocess bridge.
 
 From the Mac or thinkbook: edit locally, then run `scripts/sync_to_server.sh` and run on the server.
 

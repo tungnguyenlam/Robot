@@ -16,9 +16,9 @@
 
 | Job | Machine |
 |---|---|
-| data indexing, viewer, export, tests | amdserver (`~/miniforge3/envs/egograph`) |
-| training up to 16 GB VRAM (RX 9060 XT, ROCm) | amdserver |
-| larger training | Colab or Kaggle (see the `colab-gpu` and `kaggle-gpu` skills); export clips first with `robot export` |
+| data indexing, viewer, export, tests | amdserver (uv `.venv`; see README) |
+| training and CUDA-only baselines up to 16 GB VRAM (RTX 5060 Ti, CUDA 13.0, sm_120) | amdserver. The GPU is shared with other users' jobs, so check `nvidia-smi` before a long run |
+| larger training (> 16 GB VRAM) | Colab or Kaggle (see the `colab-gpu` and `kaggle-gpu` skills); export clips first with `robot export` |
 | editing code | any machine; push to the server with `scripts/sync_to_server.sh` or with git |
 
 ## Reproducibility checklist

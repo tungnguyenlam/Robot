@@ -31,8 +31,11 @@ grep -n -i 'projector' WORKLOG.md docs/worklog_archive/*.md | tail   # older his
 ## Code
 
 - Package `robot` (`src/robot`); layout in `docs/ARCHITECTURE.md`, data schema in
-  `docs/DATA_FORMAT.md`. Data, GPU, and the `egograph` conda env are on amdserver: edit
-  anywhere, push with `scripts/sync_to_server.sh`, then run `pytest -q` there.
+  `docs/DATA_FORMAT.md`. Data and the GPU (RTX 5060 Ti 16 GB, CUDA) are on amdserver: edit
+  anywhere, push with `scripts/sync_to_server.sh`, then run `uv run pytest -q` there.
+- The environment is managed by uv (`pyproject.toml` + committed `uv.lock`, env in `.venv`).
+  Add dependencies with `uv add`, not pip. Baseline wrappers (`stablehand`, `wilor`) call
+  their own conda envs under `~/miniforge3/envs/`; leave those as they are.
 - Dataset raw layouts are known only to `src/robot/data/adapters/`; everything else uses
   `Clip`/`Annotations`. Rebuild indexes (`robot index`) after data changes.
 

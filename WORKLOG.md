@@ -185,3 +185,12 @@
 - `.gitattributes` + `nbstripout` (installed in miniforge base): notebooks are committed without outputs; local copies keep them. Other machines need `pip install nbstripout && nbstripout --install --attributes .gitattributes` or they will commit outputs again.
 - The 4 report figures under `runs/20261206-*/` resized to 1800 px wide and quantized to 256 colors (10 MB -> 2 MB). Full-res originals: `/hdd/Robot/exports/month2_figures_fullres/` on amdserver.
 - Kept `runs/*/predictions/*.json` (434 KB; FoundationPose ones are Colab-only and the report's reproduce commands use them).
+
+## 2026-12-19 - GPU swap to RTX 5060 Ti (CUDA); project env moves to uv
+- amdserver's RX 9060 XT (ROCm) was replaced by an NVIDIA RTX 5060 Ti 16 GB (sm_120, driver 620.85, CUDA 13.0 wheels). The baseline conda envs `stablehand` and `wilor` (and the old `egograph`) already had torch 2.14.1+cu130.
+- Project env is now uv: `uv sync --all-extras` builds `.venv` (Python 3.12, torch 2.14.1+cu130 from the PyTorch cu130 index on Linux, robot editable). `uv.lock` is committed (no longer gitignored); `.python-version` = 3.12.
+- Dependency gaps that came up: MANO `.pkl` files need `chumpy` (pinned to git `580566e`, the numpy-2-safe commit; its setup.py needs `pip` at build time). The starlette TestClient needs `httpx2`. The `viz` extra adds matplotlib + opencv-headless. The default `dev` group adds the notebook deps (pandas, seaborn, ipykernel, nbstripout).
+- `scripts/sync_to_server.sh` now excludes `/.venv`. Before this, `--delete-after` would have wiped the server's env on the next sync. `scripts/viewer.sh` defaults to `.venv/bin/python`.
+- Docs: README, AGENTS, EXPERIMENTS, ARCHITECTURE and FOUNDATIONPOSE_CLOUD point to uv/CUDA. MONTH2_BASELINES and MONTH2_REPORT keep their 12-06 text, with a dated hardware note at the top.
+- `uv run pytest -q`: 63 passed, including the gated StableHand and WiLoR HOI4D smoke tests on CUDA.
+- Not done: no system CUDA toolkit (`nvcc` is missing), which local FoundationPose/nvdiffrast/pytorch3d builds need. The `vllm` conda env is still a ROCm build.

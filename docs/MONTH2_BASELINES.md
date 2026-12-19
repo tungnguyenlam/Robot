@@ -1,6 +1,7 @@
 # Month 2 Baselines Audit: StableHand, EgoGrasp, WHOLE (and PiHand)
 
 > Audited **2026-12-06** for `amdserver` (AMD RX 9060 XT 16 GB VRAM, ROCm 7.2.4, 64 GB RAM; Colab/Kaggle available for CUDA-only or >16 GB jobs).
+> **Hardware update 2026-12-19:** amdserver now has an **NVIDIA RTX 5060 Ti 16 GB** (CUDA 13.0, sm_120) in place of the RX 9060 XT. Every "ROCm blocker" below (`pytorch3d`, `jax[cuda12]`, `nvdiffrast`, FoundationPose) is now a local CUDA build rather than a Colab/Kaggle job, as long as it fits in 16 GB. The VRAM limits still apply (WHOLE peaks at about 14 GB). The audit text is kept as written on 2026-12-06.
 > Aligned with `egoformat-v1.1` ([DATA_FORMAT.md](DATA_FORMAT.md), [MODALITIES.md](MODALITIES.md)) and our project direction in [Reasoning.md](../user-work/Reasoning.md) (extending StableHand's quality-aware flow matching with object geometry and contact signals).
 
 ---

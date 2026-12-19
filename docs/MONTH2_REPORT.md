@@ -1,6 +1,7 @@
 # Month 2 Deliverable: Baseline Reproduction & Bottleneck Profiling Report
 
 > **Date:** 2026-12-06 · **Host:** `amdserver` (AMD RX 9060 XT 16 GB, ROCm 7.2.4) + Colab L4 (for CUDA-only FoundationPose)  
+> **Hardware update 2026-12-19:** the RX 9060 XT has been replaced by an NVIDIA RTX 5060 Ti 16 GB (CUDA 13.0). The numbers below were measured on the old ROCm setup, and the Colab-only steps (FoundationPose) can now run locally. See [EXPERIMENTS.md](EXPERIMENTS.md).  
 > **Roadmap reference:** [user-work/TOPIC_PLAN.md](../user-work/TOPIC_PLAN.md) · [user-work/Reasoning.md](../user-work/Reasoning.md)  
 > **Companion docs:** [MONTH2_BASELINES.md](MONTH2_BASELINES.md) · [FOUNDATIONPOSE_CLOUD.md](FOUNDATIONPOSE_CLOUD.md) · [MODALITIES.md](MODALITIES.md)
 

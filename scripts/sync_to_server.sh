@@ -6,7 +6,7 @@ HOST=${1:-amdserver}
 DEST=${2:-Programming/Robot}
 cd "$(dirname "$0")/.."
 rsync -a --delete-after \
-  --exclude /.git --exclude /data --exclude /runs --exclude /exports \
+  --exclude /.git --exclude /.venv --exclude /data --exclude /runs --exclude /exports \
   --exclude CURRENT_MACHINE.md --exclude requirements.txt \
   --exclude __pycache__ --exclude '*.egg-info' --exclude /user-work/core-papers \
   ./ "$HOST:$DEST/"
