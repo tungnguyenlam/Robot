@@ -18,6 +18,7 @@ from robot.extractors.stablehand import (
     axis_angle_to_matrix,
     build_canonical_frame,
     camera_poses_to_canonical,
+    keep_proposal_hands,
     load_wilor_cache_as_hands,
     matrix_to_axis_angle,
     matrix_to_rot6d_cols,
@@ -263,6 +264,37 @@ def test_ego_gravity_follows_first_camera():
     np.testing.assert_allclose(R_cfw @ T_wc[0, :3, :3], R_ref, atol=1e-9)
     # An upright camera looking at a table: its optical axis points forward and down.
     assert R_ref[1, 2] < -0.5 and R_ref[2, 2] > 0.2
+
+
+def test_keep_proposal_hands_only_where_detected():
+    rng = np.random.default_rng(0)
+    K = np.array([[900.0, 0, 640], [0, 900.0, 360], [0, 0, 1]])
+
+    def tracks(valid):
+        out = {s: HandTrack.empty(s, 3) for s in HAND_SIDES}
+        h = out["right"]
+        h.valid[:] = valid
+        v = h.valid
+        h.joints_3d[v] = rng.normal([0, 0, 0.6], 0.03, (v.sum(), 21, 3))
+        h.joints_2d[v] = project(h.joints_3d[v], K)
+        h.mano_pose[v], h.mano_betas[v] = rng.normal(size=(v.sum(), 48)), rng.normal(size=(v.sum(), 10))
+        h.mano_trans[v] = h.joints_3d[v, 0] - 0.09
+        return out
+
+    prop, ref = tracks([True, False, True]), tracks([True, True, True])
+    before = {n: getattr(ref["right"], n).copy() for n in ("joints_3d", "mano_pose", "mano_trans")}
+    ann = Annotations(frame_indices=np.arange(3), timestamps=np.arange(3) / 15.0, hands=ref, objects=[], T_world_cam=None)
+    out = keep_proposal_hands(ann, prop, K).hands
+    r, p = out["right"], prop["right"]
+    np.testing.assert_allclose(r.joints_3d[:, 0], before["joints_3d"][:, 0], atol=1e-6)  # refined wrist everywhere
+    for t in (0, 2):
+        np.testing.assert_allclose(r.joints_3d[t] - r.joints_3d[t, 0], p.joints_3d[t] - p.joints_3d[t, 0], atol=1e-6)
+        np.testing.assert_allclose(r.mano_pose[t], p.mano_pose[t])
+        np.testing.assert_allclose(r.mano_trans[t], r.joints_3d[t, 0] - 0.09, atol=1e-6)
+        np.testing.assert_allclose(r.joints_2d[t], project(r.joints_3d[t], K), atol=1e-3)
+    for n, v in before.items():  # undetected frame untouched
+        np.testing.assert_allclose(getattr(r, n)[1], v[1])
+    assert r.valid.all() and not out["left"].valid.any()
 
 
 def test_neutral_depth_signal_and_move_wrists():

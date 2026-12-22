@@ -1,10 +1,10 @@
 // Draws the current frame's overlays and handles zoom, pan and the depth / segmentation images.
-import { $, S, COLOR, hasMod, seqPath } from "./state.js?v=6";
+import { $, S, COLOR, hasMod, seqPath } from "./state.js?v=7";
 import {
   ERR_JOINTS, HAND_SIDES, MANO_V, contactAt, drawGaze, drawPolygons, drawSceneCloud, drawSkeleton,
   flushLabels, paintTris, pushTris, queueLabel,
-} from "./render.js?v=6";
-import { chunkStart, ensureChunk, gtHandMesh, objectMesh, objectName, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=6";
+} from "./render.js?v=7";
+import { chunkStart, ensureChunk, gtHandMesh, objectMesh, objectName, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=7";
 
 const MESH_HUE = { gt: { right: [26, 92], left: [207, 90] }, model: { right: [326, 88], left: [254, 80] }, touch: [358, 88] };
 const cloudBuf = { buf: null };

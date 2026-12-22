@@ -5,7 +5,7 @@
     robot prepare --dataset epic_kitchens          # pre-parse slow modalities (EPIC IMU + VISOR)
     robot modalities                               # per-dataset modality coverage
     robot export --dataset hoi4d --limit 2 --out exports/demo --clip-len 32 --resize 512
-    robot infer --dataset hoi4d --sequence <id> --extractor wilor_stablehand
+    robot infer --dataset hoi4d --sequence <id> --extractor wilor_stablehand_wrist
     robot viewer --host 0.0.0.0 --port 8765        # dataset web viewer
 """
 
@@ -168,8 +168,8 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("infer", help="run chunked pose inference on one sequence for the viewer")
     s.add_argument("--dataset", required=True, choices=list(ADAPTERS))
     s.add_argument("--sequence", required=True, help="sequence_id from the dataset index")
-    s.add_argument("--extractor", default="wilor_stablehand",
-                   choices=list(SUPPORTED_CLI_EXTRACTORS))
+    s.add_argument("--extractor", default=None, choices=list(SUPPORTED_CLI_EXTRACTORS),
+                   help="default: wilor_stablehand_wrist on hoi4d, wilor_stablehand elsewhere")
     s.add_argument("--start", type=int, default=0, help="start frame index (inclusive)")
     s.add_argument("--max-frames", type=int, default=None, help="max raw frames from --start (omit = full video)")
     s.add_argument("--stride", type=int, default=1, help="frame sampling stride (1 = native fps)")

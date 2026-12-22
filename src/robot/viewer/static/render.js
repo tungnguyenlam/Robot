@@ -1,6 +1,6 @@
 // Pure canvas helpers for the stage overlay. Everything here draws in screen pixels: callers pass
 // already-projected points, or a scale `s` plus the current pan offset through the canvas transform.
-import { COLOR } from "./state.js?v=6";
+import { COLOR } from "./state.js?v=7";
 
 export const MANO_V = 778;
 export const HAND_SIDES = ["left", "right"];

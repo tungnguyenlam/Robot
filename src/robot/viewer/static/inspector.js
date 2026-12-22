@@ -2,9 +2,9 @@
 import {
   $, S, LAYERS, LAYER_GROUPS, api, el, fmt, fmtDuration, hasMod, layerAvailable, layerPrefs, modName,
   plural, pref, runName, runStatus, seqPath,
-} from "./state.js?v=6";
-import { maskColor } from "./render.js?v=6";
-import { loadedErrors } from "./data.js?v=6";
+} from "./state.js?v=7";
+import { maskColor } from "./render.js?v=7";
+import { loadedErrors } from "./data.js?v=7";
 
 // The server rounds run metrics to a whole millimetre, so do not show decimals it does not have.
 const mm = (v) => (v == null ? null : `${(v * 1000).toFixed(0)} mm`);

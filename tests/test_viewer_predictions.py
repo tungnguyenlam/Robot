@@ -270,6 +270,7 @@ def test_viewer_config_reload_and_infer_removed(synthetic_runs: Path, client: Te
     body = cfg.json()
     assert "wilor_stablehand" in body["extractors"]
     assert "wilor" in body["extractors"]
+    assert {body["default_extractor"], *body["dataset_default_extractor"].values()} <= set(body["extractors"])
     assert body["default_chunk_size"] == 128
     assert Path(body["repo_root"]).is_dir()
 

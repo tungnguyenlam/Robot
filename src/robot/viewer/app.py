@@ -46,7 +46,12 @@ from robot.data.schema import (
     Clip,
 )
 from robot.data.video import VideoReader
-from robot.extractors.infer import DEFAULT_CHUNK_SIZE, SUPPORTED_CLI_EXTRACTORS
+from robot.extractors.infer import (
+    DATASET_DEFAULT_EXTRACTOR,
+    DEFAULT_CHUNK_SIZE,
+    DEFAULT_EXTRACTOR,
+    SUPPORTED_CLI_EXTRACTORS,
+)
 from robot.paths import REPO_ROOT, runs_root
 
 logger = logging.getLogger(__name__)
@@ -679,6 +684,8 @@ def create_app() -> FastAPI:
         runs, _ = st.runs_snapshot()
         return {
             "extractors": list(SUPPORTED_CLI_EXTRACTORS),
+            "default_extractor": DEFAULT_EXTRACTOR,
+            "dataset_default_extractor": DATASET_DEFAULT_EXTRACTOR,
             "default_chunk_size": DEFAULT_CHUNK_SIZE,
             "max_chunk_frames": MAX_ANN_FRAMES,
             "repo_root": str(REPO_ROOT),

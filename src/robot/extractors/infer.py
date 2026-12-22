@@ -32,7 +32,10 @@ from robot.data.schema import Clip
 from robot.data.video import VideoReader
 from robot.utils.run import create_run_dir
 
-SUPPORTED_CLI_EXTRACTORS = ("wilor", "wilor_stablehand", "stablehand")
+SUPPORTED_CLI_EXTRACTORS = ("wilor", "wilor_stablehand", "wilor_stablehand_wrist", "stablehand")
+DEFAULT_EXTRACTOR = "wilor_stablehand"
+# Where a different model measured better than DEFAULT_EXTRACTOR.
+DATASET_DEFAULT_EXTRACTOR = {"hoi4d": "wilor_stablehand_wrist"}
 DEFAULT_CHUNK_SIZE = 128
 
 
@@ -114,11 +117,12 @@ def _build_extractor(
     if name == "wilor":
         ext = WiLoRExtractor(device=device)
         return ext, [ext]
-    if name == "wilor_stablehand":
+    if name in ("wilor_stablehand", "wilor_stablehand_wrist"):
         wilor_ext = WiLoRExtractor(device=device)
         sh_ext = StableHandExtractor(
             proposal_mode="extractor",
             proposal_extractor=wilor_ext,
+            hand_source="proposal" if name == "wilor_stablehand_wrist" else "stablehand",
             camera_mode=camera_mode,
             n_steps=n_steps,
             t_start_mode=t_start_mode,
@@ -163,7 +167,7 @@ def run_sequence_inference(
     *,
     dataset: str,
     sequence_id: str,
-    extractor: str = "wilor_stablehand",
+    extractor: str | None = None,
     start: int = 0,
     max_frames: int | None = None,
     stride: int = 1,
@@ -177,6 +181,8 @@ def run_sequence_inference(
     extractor_instance: Any | None = None,
 ) -> Path:
     """Run chunked pose inference on one indexed sequence and save viewer-ready clips."""
+    if extractor is None:
+        extractor = DATASET_DEFAULT_EXTRACTOR.get(dataset, DEFAULT_EXTRACTOR)
     idx = SequenceIndex.load(dataset)
     if sequence_id not in idx:
         raise KeyError(f"Unknown sequence {dataset}/{sequence_id}")
@@ -234,7 +240,7 @@ def run_sequence_inference(
         f"Model   : {extractor} (device={device}, cam={resolved_cam}, n_steps={n_steps})",
         flush=True,
     )
-    if extractor in ("wilor_stablehand", "stablehand") and len(windows) > 1:
+    if extractor != "wilor" and len(windows) > 1:
         print(
             "Note    : StableHand runs each chunk independently; slight seams may occur at window boundaries.",
             flush=True,

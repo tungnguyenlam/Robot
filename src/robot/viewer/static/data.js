@@ -1,6 +1,6 @@
 // Lazy, chunked loading of annotations, meshes, point clouds and model output.
-import { S, CHUNK, api, apiBuffer, enc, hasMod, hooks, seqPath, toast } from "./state.js?v=6";
-import { hslRgb } from "./render.js?v=6";
+import { S, CHUNK, api, apiBuffer, enc, hasMod, hooks, seqPath, toast } from "./state.js?v=7";
+import { hslRgb } from "./render.js?v=7";
 
 export const chunkStart = (f) => Math.floor(f / CHUNK) * CHUNK;
 

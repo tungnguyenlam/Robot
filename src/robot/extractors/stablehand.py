@@ -124,6 +124,32 @@ def move_wrists(hands: dict[str, HandTrack], wrists: dict[str, np.ndarray]) -> d
     return out
 
 
+def keep_proposal_hands(
+    refined: Annotations, proposals: dict[str, HandTrack], K: np.ndarray | None
+) -> Annotations:
+    """Put the proposal's hand (orientation, fingers, shape) on the refined wrist.
+
+    Applies to frames where the proposal detected the hand; the others keep the refined hand.
+    Edits ``refined`` in place and returns it.
+    """
+    for side, out in refined.hands.items():
+        prop = proposals[side]
+        m = (
+            np.asarray(prop.valid, dtype=bool)
+            & out.valid
+            & np.isfinite(prop.joints_3d).all(axis=(1, 2))
+            & np.isfinite(prop.mano_pose).all(axis=1)
+        )
+        if not m.any():
+            continue
+        moved = move_wrists({side: prop}, {side: out.joints_3d[:, 0]})[side]
+        for name in ("joints_3d", "mano_pose", "mano_betas", "mano_trans"):
+            getattr(out, name)[m] = getattr(moved, name)[m]
+        if K is not None:
+            out.joints_2d[m] = project(out.joints_3d[m], np.asarray(K))
+    return refined
+
+
 # --------------------------------------------------------------------------- rotation helpers
 def rot6d_to_matrix_rows(r6d: np.ndarray) -> np.ndarray:
     """Decode Zhou et al. 6D rotation ``(..., 6)`` treating the two 3-vectors as ROWS."""
@@ -836,6 +862,7 @@ class StableHandExtractor(PoseExtractor):
         depth_signal_dir: str | Path | None = None,
         vggt_dir: str | Path | None = None,
         gravity_down: str | tuple[float, float, float] = "ego",
+        hand_source: Literal["stablehand", "proposal"] = "stablehand",
         keep_unobserved_hands: bool = False,
         t_start_mode: Literal["min_all", "min_detected"] = "min_all",
         timeout_s: float = 300.0,
@@ -859,6 +886,9 @@ class StableHandExtractor(PoseExtractor):
         self.depth_signal_dir = Path(depth_signal_dir) if depth_signal_dir is not None else None
         self.vggt_dir = Path(vggt_dir) if vggt_dir is not None else None
         self.gravity_down = gravity_down
+        if hand_source not in ("stablehand", "proposal"):
+            raise ValueError(f"Unknown hand_source: {hand_source!r}")
+        self.hand_source = hand_source
         self.keep_unobserved_hands = keep_unobserved_hands
         self.t_start_mode = t_start_mode
         self.timeout_s = float(timeout_s)
@@ -1063,7 +1093,7 @@ class StableHandExtractor(PoseExtractor):
             )
             for si, side in enumerate(HAND_SIDES)
         }
-        return stablehand_world_to_annotations(
+        refined = stablehand_world_to_annotations(
             pred_world=pred_world,
             betas=betas,
             T_canon_cam=T_canon_cam,
@@ -1076,6 +1106,9 @@ class StableHandExtractor(PoseExtractor):
             joints_canon_by_side=joints_canon_by_side,
             valid_by_side=valid_by_side,
         )
+        if self.hand_source == "proposal":
+            return keep_proposal_hands(refined, hands_in, clip.K)
+        return refined
 
 
 @register_extractor
@@ -1094,4 +1127,19 @@ class WiLoRStableHandExtractor(StableHandExtractor):
         kwargs.setdefault("camera_mode", "oracle")
         kwargs.setdefault("proposal_mode", "extractor")
         kwargs.setdefault("proposal_extractor", "wilor")
+        super().__init__(**kwargs)
+
+
+@register_extractor
+class WiLoRStableHandWristExtractor(WiLoRStableHandExtractor):
+    """WiLoR's hand placed on StableHand's wrist (``hand_source="proposal"``).
+
+    StableHand's wrist is smoother than WiLoR's, but WiLoR's hand shape and orientation are
+    more accurate (``docs/STABLEHAND_INPUTS.md``). Frames WiLoR missed keep StableHand's hand.
+    """
+
+    name = "wilor_stablehand_wrist"
+
+    def __init__(self, **kwargs: Any) -> None:
+        kwargs.setdefault("hand_source", "proposal")
         super().__init__(**kwargs)

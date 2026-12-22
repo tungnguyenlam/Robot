@@ -1,5 +1,5 @@
 // Dataset tabs, sequence list with filters, and the dataset overview page.
-import { $, S, api, el, enc, fmt, fmtDuration, modName, plural, seqTitle, toast } from "./state.js?v=6";
+import { $, S, api, el, enc, fmt, fmtDuration, modName, plural, seqTitle, toast } from "./state.js?v=7";
 
 const PAGE = 150;
 const POSE_FLAGS = [

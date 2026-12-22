@@ -31,7 +31,19 @@ HOI4D val, 45 sequences, frames where WiLoR detected the hand (mm):
 | WiLoR | **49.3** | **29.4** | **9.2** | 55.7 | 3.74 |
 | + StableHand, before | 70.0 | 41.3 | 15.2 | 66.0 | 0.67 |
 | + StableHand, all fixes | 57.7 | 38.5 | 14.0 | **53.6** | 0.69 |
-| WiLoR hand on StableHand's wrist (not implemented) | 50.7 | 29.4 | 9.2 | 53.6 | 1.47 |
+| WiLoR hand on StableHand's wrist (`wilor_stablehand_wrist`) | 50.7 | 29.4 | 9.2 | 53.6 | 1.47 |
+
+Official `hoi4d_val` runs, which also count frames WiLoR lost (WiLoR skips those, 5.6% of hands):
+
+| | MPJPE | PA | wrist | jitter | penetration | contact F1 | recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `wilor` | **47.9** | **8.9** | **54.2** | 3.52 | **3.3** | **0.733** | 94.4% |
+| `wilor_stablehand` | 59.3 | 13.7 | 55.0 | **1.15** | 4.1 | 0.675 | **100%** |
+| `wilor_stablehand_wrist` | 53.6 | 9.2 | 55.0 | 1.91 | 3.7 | 0.714 | **100%** |
+
+`wilor_stablehand_wrist` uses WiLoR's orientation, fingers and shape wherever WiLoR saw the hand, and
+StableHand's hand elsewhere. It is the default for `robot infer` on HOI4D only; EPIC and Ego4D have no 3D
+ground truth to choose by, so they keep `wilor_stablehand`.
 
 ARCTIC, 30 test clips, upstream's own inputs, **corrected** ground truth (mm):
 

@@ -2,16 +2,16 @@
 import {
   $, S, api, el, enc, fmt, fmtDuration, frameFromTime, has3d, hasMod, hooks, copyText, layerPrefs, pref, CHUNK,
   resetPrediction, resetSequence, runName, seqPath, seqTitle, toast,
-} from "./state.js?v=6";
-import { ensureChunk, ensurePredChunk, chunkStart, loadPrediction } from "./data.js?v=6";
-import { applyZoom, bindZoom, drawStage, updateModalityImages } from "./stage.js?v=6";
-import { createTimeline, MAX_VISIBLE_CHUNKS } from "./timeline.js?v=6";
-import { bindBrowser, loadSequences, markOpen, renderOverview, renderTabs, selectDataset } from "./browser.js?v=6";
+} from "./state.js?v=7";
+import { ensureChunk, ensurePredChunk, chunkStart, loadPrediction } from "./data.js?v=7";
+import { applyZoom, bindZoom, drawStage, updateModalityImages } from "./stage.js?v=7";
+import { createTimeline, MAX_VISIBLE_CHUNKS } from "./timeline.js?v=7";
+import { bindBrowser, loadSequences, markOpen, renderOverview, renderTabs, selectDataset } from "./browser.js?v=7";
 import {
   bindInspector, markRun, renderActions, renderDetails, renderLayers, renderResult, renderRuns,
   updateActions, updateTrajectory,
-} from "./inspector.js?v=6";
-import { bindCommand, openCommand } from "./terminal.js?v=6";
+} from "./inspector.js?v=7";
+import { bindCommand, openCommand } from "./terminal.js?v=7";
 
 const narrow = matchMedia("(max-width: 900px)");
 const video = $("#video");
@@ -368,7 +368,7 @@ async function sync3d() {
     : "3D needs hand or object poses. Select a run that has a hand mesh.";
   if (S.want3d && can && !view3d) {
     try {
-      view3d = await import("./view3d.js?v=6");
+      view3d = await import("./view3d.js?v=7");
       view3d.show();
     } catch (e) {
       view3d = null;

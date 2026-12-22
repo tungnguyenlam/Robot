@@ -2,9 +2,9 @@
 // Everything sits in the head camera's frame (`rig`), which moves through a gravity-aligned room (`room`).
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
-import { $, S, COLOR, CHUNK, api, apiBuffer, el, hasMod, hooks, seqPath } from "./state.js?v=6";
-import { HAND_SIDES, MANO_V } from "./render.js?v=6";
-import { chunkStart, gtHandMesh, objectMesh, objectName, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=6";
+import { $, S, COLOR, CHUNK, api, apiBuffer, el, hasMod, hooks, seqPath } from "./state.js?v=7";
+import { HAND_SIDES, MANO_V } from "./render.js?v=7";
+import { chunkStart, gtHandMesh, objectMesh, objectName, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=7";
 
 const DEPTH_BLOCK = 15, DEPTH_STEP = 3, DEPTH_BLOCKS_KEPT = 10;
 const NEAR_M = 0.008;         // the hand starts turning red this close to the object

@@ -1,8 +1,9 @@
 // Builds the `robot infer` command. Inference runs in the user's terminal, never in the viewer.
-import { $, S, copyText, el, fmt, fmtDuration, plural, toast } from "./state.js?v=6";
+import { $, S, copyText, el, fmt, fmtDuration, plural, toast } from "./state.js?v=7";
 
 const MODELS = {
-  wilor_stablehand: ["WiLoR + StableHand", "Finds hands in each frame, then smooths the motion. Best default."],
+  wilor_stablehand_wrist: ["WiLoR hand + StableHand wrist", "WiLoR's hand shape on a smoothed wrist path, with lost frames filled in."],
+  wilor_stablehand: ["WiLoR + StableHand", "Smooths the whole hand. Smoothest motion, less accurate fingers."],
   wilor: ["WiLoR", "Each frame on its own. Fastest, but jittery."],
   stablehand: ["StableHand", "Starts from the true hand poses, so it needs a sequence that has them."],
 };
@@ -10,7 +11,8 @@ const SCOPES = [["64", "64 here"], ["128", "128 here"], ["300", "300 here"], ["f
 const LONG_RUN = 1500;
 
 let scope = "128";
-let model = "wilor_stablehand";
+let model = null;
+let picked = false;  // once the user picks a model, keep it across sequences
 
 // Safe in both bash and fish: \\ and \' mean the same thing in each when left unquoted.
 export function shellArg(value) {
@@ -105,12 +107,13 @@ function applyScope(next) {
 
 function renderModels() {
   const list = S.config?.extractors || Object.keys(MODELS);
+  if (!picked) model = S.config?.dataset_default_extractor?.[S.seq.meta.dataset] ?? S.config?.default_extractor;
   if (!list.includes(model)) model = list[0];
   const order = [...list].sort((a, b) => Object.keys(MODELS).indexOf(a) - Object.keys(MODELS).indexOf(b));
   $("#cmd-models").replaceChildren(el("legend", {}, "Model"), ...order.map((id) => {
     const radio = el("input", { type: "radio", name: "cmd-model", value: id });
     radio.checked = id === model;
-    radio.addEventListener("change", () => { model = id; update(); });
+    radio.addEventListener("change", () => { model = id; picked = true; update(); });
     const [name, about] = MODELS[id] || [id, ""];
     return el("label", {}, radio, el("span", {}, name), el("small", {}, about));
   }));

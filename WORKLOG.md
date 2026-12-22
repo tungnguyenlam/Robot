@@ -269,3 +269,11 @@
 - Rejected on the way: gravity alone, higher input trust, colour-swapped input, mean-shifted input, `dit_hot3d`.
 - Older `wilor_stablehand` runs and the FP + StableHand table use the old settings; rerun before comparing.
 - Details: `docs/STABLEHAND_INPUTS.md`. 73 tests pass.
+
+## 2026-12-23 - New mode: WiLoR's hand on StableHand's wrist
+- `wilor_stablehand_wrist` (`hand_source="proposal"`): keeps WiLoR's orientation, fingers and shape, takes the
+  wrist from StableHand, and uses StableHand's whole hand in frames WiLoR lost. Plain `wilor_stablehand` is unchanged.
+- **`hoi4d_val` (`runs/20261223-022003-wilor-stablehand-wrist-hoi4d-val`):** MPJPE 53.6, PA 9.2, RTE 55.0 mm, jitter
+  1.91, recall 100%. Better than `wilor_stablehand` (59.3 / 13.7 / 55.0) except jitter (1.15). WiLoR alone is
+  still best on MPJPE (47.9), partly because it is not scored on the 5.6% of hands it loses.
+- Now the `robot infer` and viewer default on HOI4D only. 74 tests pass.
