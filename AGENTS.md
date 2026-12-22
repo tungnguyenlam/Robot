@@ -39,3 +39,11 @@ grep -n -i 'projector' WORKLOG.md docs/worklog_archive/*.md | tail   # older his
 - Dataset raw layouts are known only to `src/robot/data/adapters/`; everything else uses
   `Clip`/`Annotations`. Rebuild indexes (`robot index`) after data changes.
 
+## Storage formats
+
+- Exact values stay lossless, and compressed losslessly where possible: training and evaluation
+  inputs (source video, depth in mm, masks and label ids, poses, MANO parameters, camera
+  intrinsics, IMU, timestamps), model predictions, metrics, and checkpoints. Use
+  `np.savez_compressed`, 16-bit PNG or gzip, and never decode and re-encode the source video.
+- Everything that is only looked at uses small lossy files: WebP (quality about 80) for figures,
+  previews and thumbnails.

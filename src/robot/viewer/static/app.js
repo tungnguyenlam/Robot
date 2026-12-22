@@ -1,17 +1,17 @@
 // Dataset viewer entry point: opening sequences and runs, playback, keyboard, reload.
 import {
-  $, S, api, el, enc, fmt, fmtDuration, frameFromTime, hasMod, hooks, copyText, layerPrefs, pref, CHUNK,
+  $, S, api, el, enc, fmt, fmtDuration, frameFromTime, has3d, hasMod, hooks, copyText, layerPrefs, pref, CHUNK,
   resetPrediction, resetSequence, runName, seqPath, seqTitle, toast,
-} from "./state.js?v=5";
-import { ensureChunk, ensurePredChunk, chunkStart, loadPrediction } from "./data.js?v=5";
-import { applyZoom, bindZoom, drawStage, updateModalityImages } from "./stage.js?v=5";
-import { createTimeline, MAX_VISIBLE_CHUNKS } from "./timeline.js?v=5";
-import { bindBrowser, loadSequences, markOpen, renderOverview, renderTabs, selectDataset } from "./browser.js?v=5";
+} from "./state.js?v=6";
+import { ensureChunk, ensurePredChunk, chunkStart, loadPrediction } from "./data.js?v=6";
+import { applyZoom, bindZoom, drawStage, updateModalityImages } from "./stage.js?v=6";
+import { createTimeline, MAX_VISIBLE_CHUNKS } from "./timeline.js?v=6";
+import { bindBrowser, loadSequences, markOpen, renderOverview, renderTabs, selectDataset } from "./browser.js?v=6";
 import {
   bindInspector, markRun, renderActions, renderDetails, renderLayers, renderResult, renderRuns,
   updateActions, updateTrajectory,
-} from "./inspector.js?v=5";
-import { bindCommand, openCommand } from "./terminal.js?v=5";
+} from "./inspector.js?v=6";
+import { bindCommand, openCommand } from "./terminal.js?v=6";
 
 const narrow = matchMedia("(max-width: 900px)");
 const video = $("#video");
@@ -35,6 +35,7 @@ function paint() {
   if (!S.seq) return;
   const { fps } = S.seq.meta, f = S.frame, t = f / fps;
   const notes = drawStage();
+  if (S.view3d) view3d.update(f);
   updateModalityImages(isPaused());
   timeline.follow();
   timeline.draw();
@@ -106,6 +107,7 @@ function closeSequence() {
   video.removeAttribute("src");
   video.load();
   S.seq = null;
+  sync3d();
   setView(false);
 }
 
@@ -148,6 +150,7 @@ async function openSequence(dataset, sid, startFrame = 0) {
   $("#action-search").value = "";
 
   applyZoom();
+  sync3d();
   renderRuns();
   renderResult();
   renderLayers();
@@ -194,6 +197,7 @@ async function selectRun(id, { jump = true } = {}) {
       toast(`Could not load this run: ${e.message}`, "err");
     }
   }
+  sync3d();
   renderResult();
   renderLayers();
   timeline.invalidate();
@@ -278,7 +282,7 @@ function showStill() {
   };
   next.onload = () => done(true);
   next.onerror = () => done(false);
-  next.src = `/api/frame/${seqPath(S.seq.meta)}/${f}.jpg?w=1280`;
+  next.src = `/api/frame/${seqPath(S.seq.meta)}/${f}.webp?w=1280`;
 }
 
 function setPlaying(on) {
@@ -348,7 +352,49 @@ function bindVideo() {
   video.addEventListener("seeked", redraw);
 }
 
+// ── 3D view (three.js is only fetched the first time it is opened) ──
+let view3d = null;
+
+async function set3d(on) {
+  S.want3d = on;
+  await sync3d();
+}
+
+// Shows the 3D view when it was asked for and this sequence has something to put in it.
+async function sync3d() {
+  const m = S.seq?.meta, can = !!m && has3d(m), btn = $("#toggle-3d");
+  btn.disabled = !can;
+  btn.title = can ? "Walk around the hand and the object in 3D (3)"
+    : "3D needs hand or object poses. Select a run that has a hand mesh.";
+  if (S.want3d && can && !view3d) {
+    try {
+      view3d = await import("./view3d.js?v=6");
+      view3d.show();
+    } catch (e) {
+      view3d = null;
+      S.want3d = false;
+      toast(`Could not start the 3D view: ${e.message}`, "err");
+    }
+  }
+  const on = S.want3d && can && !!view3d && S.seq?.meta === m;
+  if (on === S.view3d) return;
+  S.view3d = on;
+  if (on) {
+    setSplit(false);
+    S.zoom = { k: 1, x: 0, y: 0 };
+    applyZoom();
+  }
+  $("#stage-area").classList.toggle("three", on);
+  $("#view3d").hidden = !on;
+  btn.setAttribute("aria-pressed", String(on));
+  (on ? $("#v3-foot") : $("#stage")).append($("#stage-note"));
+  if (on) view3d.show();
+  if (S.seq) renderLayers();
+  redraw();
+}
+
 function setSplit(on) {
+  if (on && S.view3d) set3d(false);
   S.split = on;
   $("#side").hidden = !on;
   $("#stage-area").classList.toggle("split", on);
@@ -443,6 +489,7 @@ function bindControls() {
   $("#frame").addEventListener("change", (e) => seekFrame(Number(e.target.value) || 0));
   $("#frame").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
   $("#video-toggle").onclick = toggleVideo;
+  $("#toggle-3d").onclick = () => set3d(!S.want3d);
   $("#split").onclick = () => setSplit(!S.split);
   $("#visor-prev").onclick = () => stepDrawnMask(-1);
   $("#visor-next").onclick = () => stepDrawnMask(1);
@@ -482,6 +529,7 @@ const KEYS = {
   ".": () => stepDrawnMask(1), ",": () => stepDrawnMask(-1),
   "+": () => timeline.zoomBy(0.5), "=": () => timeline.zoomBy(0.5), "-": () => timeline.zoomBy(2), 0: () => timeline.fit(),
   g: toggleModel, b: toggleVideo, c: openCommand,
+  3: () => { if (!$("#toggle-3d").disabled) set3d(!S.view3d); },
   v: () => { if (!$("#split").hidden) setSplit(!S.split); },
 };
 

@@ -2,9 +2,9 @@
 import {
   $, S, LAYERS, LAYER_GROUPS, api, el, fmt, fmtDuration, hasMod, layerAvailable, layerPrefs, modName,
   plural, pref, runName, runStatus, seqPath,
-} from "./state.js?v=5";
-import { maskColor } from "./render.js?v=5";
-import { loadedErrors } from "./data.js?v=5";
+} from "./state.js?v=6";
+import { maskColor } from "./render.js?v=6";
+import { loadedErrors } from "./data.js?v=6";
 
 // The server rounds run metrics to a whole millimetre, so do not show decimals it does not have.
 const mm = (v) => (v == null ? null : `${(v * 1000).toFixed(0)} mm`);
@@ -92,8 +92,10 @@ export function renderResult() {
 // ── overlay switches ──
 export function renderLayers() {
   const m = S.seq.meta;
-  const groups = LAYER_GROUPS.map((g) => [g, LAYERS.filter((l) => l.group === g.id && layerAvailable(l, m))]).filter(([, ls]) => ls.length);
-  const key = S.pred && m.has_hand_pose
+  const groups = LAYER_GROUPS.map((g) => [g, LAYERS.filter((l) => l.group === g.id && !!l.is3d === S.view3d && layerAvailable(l, m))]).filter(([, ls]) => ls.length);
+  const key = S.view3d
+    ? (S.pred && m.has_hand_pose ? el("p", { class: "note" }, "Solid is ground truth, see-through is the model.") : "")
+    : S.pred && m.has_hand_pose
     ? el("p", { class: "layer-key" },
         el("span", {}, line(false), "Ground truth"), el("span", {}, line(true), "Model"))
     : "";
@@ -236,7 +238,7 @@ async function loadClip() {
     out.replaceChildren(
       el("div", { class: "clip-strip" }, c.frame_indices.map((f, i) =>
         el("button", { title: `Go to frame ${f}`, onclick: () => actions.seek(f) },
-          el("img", { src: `/api/frame/${seqPath(m)}/${f}.jpg?w=160`, alt: `Frame ${f}`, loading: "lazy" }), el("span", {}, `${c.timestamps[i].toFixed(2)} s`)))),
+          el("img", { src: `/api/frame/${seqPath(m)}/${f}.webp?w=160`, alt: `Frame ${f}`, loading: "lazy" }), el("span", {}, `${c.timestamps[i].toFixed(2)} s`)))),
       el("table", { class: "tensors" }, el("tbody", {}, Object.entries(c.arrays).map(([k, a]) => {
         const total = Math.max(1, a.shape.reduce((x, y) => x * y, 1));
         return el("tr", {}, el("td", {}, k), el("td", {}, a.shape.join(" × ")), el("td", {}, a.finite === null ? a.dtype : a.finite === 0 ? "empty" : `${Math.round((100 * a.finite) / total)}% filled`));

@@ -59,3 +59,48 @@ def default_intrinsics(width: int, height: int, hfov_deg: float = 90.0) -> np.nd
     are fisheye; treat this only as an initialization for SLAM or pose methods."""
     f = (width / 2) / np.tan(np.deg2rad(hfov_deg) / 2)
     return np.array([[f, 0, width / 2], [0, f, height / 2], [0, 0, 1]], dtype=np.float32)
+
+
+def estimate_up(
+    xyz: np.ndarray,
+    prior: tuple[float, float, float] = (0.0, -0.82, -0.57),
+    max_tilt_deg: float = 45.0,
+    tol_m: float = 0.012,
+    seed: int = 0,
+) -> tuple[np.ndarray | None, float]:
+    """Vertical direction of a room scan: the normal of its largest roughly horizontal plane.
+
+    HOI4D's world frame is the first camera frame, so gravity is unknown. ``prior`` is a guess for up
+    in that frame (a head camera looking about 35 degrees down); planes tilted more than
+    ``max_tilt_deg`` from it, such as walls, are ignored. Returns the unit normal and the share of
+    points on the plane, or ``(None, 0.0)`` when nothing fits.
+    """
+    x = np.asarray(xyz, np.float64)
+    x = x[np.isfinite(x).all(1)]
+    if len(x) < 200:
+        return None, 0.0
+    rng = np.random.default_rng(seed)
+    x = x[rng.permutation(len(x))[:20000]]
+    p0 = np.asarray(prior, np.float64) / np.linalg.norm(prior)
+    a, b, c = x[rng.integers(0, len(x), (3, 4000))]
+    n = np.cross(b - a, c - a)
+    size = np.linalg.norm(n, axis=1)
+    ok = size > 1e-4
+    n, a = n[ok] / size[ok, None], a[ok]
+    n *= np.where(n @ p0 < 0, -1.0, 1.0)[:, None]
+    ok = n @ p0 > np.cos(np.radians(max_tilt_deg))
+    n, a = n[ok], a[ok]
+    if not len(n):
+        return None, 0.0
+    s = x[:3000]
+    hits = (np.abs(s @ n.T - (a * n).sum(1)) < tol_m).sum(0)
+    best = int(hits.argmax())
+    up, at = n[best], a[best]
+    for _ in range(3):  # refit on the inliers
+        on = np.abs((x - at) @ up) < tol_m
+        if on.sum() < 50:
+            return None, 0.0
+        at = x[on].mean(0)
+        fit = np.linalg.svd(x[on] - at, full_matrices=False)[2][2]
+        up = fit if fit @ p0 > 0 else -fit
+    return up.astype(np.float32), float(on.mean())

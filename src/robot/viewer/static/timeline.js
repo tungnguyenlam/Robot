@@ -1,8 +1,8 @@
 // The timeline: every time-based signal in one canvas, on one shared axis, with one playhead.
 // Lanes appear only when the sequence has the data. Wheel zooms, shift+wheel or the strip pans.
-import { S, CHUNK, COLOR, fmt, fmtDuration, hasMod, runName } from "./state.js?v=5";
-import { HAND_SIDES, contactAt } from "./render.js?v=5";
-import { loadedErrors, predValuesAt } from "./data.js?v=5";
+import { S, CHUNK, COLOR, fmt, fmtDuration, hasMod, runName } from "./state.js?v=6";
+import { HAND_SIDES, contactAt } from "./render.js?v=6";
+import { loadedErrors, predValuesAt } from "./data.js?v=6";
 
 const GUTTER = 92;
 const PAD_R = 12;

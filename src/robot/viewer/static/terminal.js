@@ -1,5 +1,5 @@
 // Builds the `robot infer` command. Inference runs in the user's terminal, never in the viewer.
-import { $, S, copyText, el, fmt, fmtDuration, plural, toast } from "./state.js?v=5";
+import { $, S, copyText, el, fmt, fmtDuration, plural, toast } from "./state.js?v=6";
 
 const MODELS = {
   wilor_stablehand: ["WiLoR + StableHand", "Finds hands in each frame, then smooths the motion. Best default."],

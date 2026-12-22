@@ -1,18 +1,16 @@
 // Draws the current frame's overlays and handles zoom, pan and the depth / segmentation images.
-import { $, S, COLOR, hasMod, seqPath } from "./state.js?v=5";
+import { $, S, COLOR, hasMod, seqPath } from "./state.js?v=6";
 import {
   ERR_JOINTS, HAND_SIDES, MANO_V, contactAt, drawGaze, drawPolygons, drawSceneCloud, drawSkeleton,
   flushLabels, paintTris, pushTris, queueLabel,
-} from "./render.js?v=5";
-import { chunkStart, ensureChunk, gtHandMesh, objectMesh, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=5";
+} from "./render.js?v=6";
+import { chunkStart, ensureChunk, gtHandMesh, objectMesh, objectName, predChunkAt, predHandMesh, sceneCloud } from "./data.js?v=6";
 
 const MESH_HUE = { gt: { right: [26, 92], left: [207, 90] }, model: { right: [326, 88], left: [254, 80] }, touch: [358, 88] };
 const cloudBuf = { buf: null };
 let meshCanvas = null;
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-// Ego4D nouns read like "mold_(mold,_molder,_mould)"; keep the first word.
-const objectName = (o) => o.label.replace(/_?\(.*$/, "").replaceAll("_", " ") || o.label;
 
 // Returns short notes about the frame (mask type, nearby key frames) for the caption line.
 export function drawStage() {
@@ -41,7 +39,7 @@ export function drawStage() {
   if (S.pred && !S.predHidden) drawModel(view, ch, ch ? f - ch.start : -1);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  flushLabels(ctx, off, dpr);
+  flushLabels(ctx, off, dpr, !S.view3d); // too small to read in the corner of the 3D view
 
   if (S.layers.keyframes) {
     for (const k of S.keyframes) {
@@ -313,6 +311,6 @@ function showImage(img, slot, kind, paused, width) {
   slot.timer = setTimeout(() => {
     img.onload = () => { if (slot.key === key) img.hidden = false; };
     img.onerror = () => { if (slot.key === key) img.hidden = true; };
-    img.src = `/api/modality/${seqPath(m)}/${kind}/${S.frame}.png?w=${width}`;
+    img.src = `/api/modality/${seqPath(m)}/${kind}/${S.frame}?w=${width}`;
   }, 110);
 }

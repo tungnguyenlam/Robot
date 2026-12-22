@@ -34,7 +34,7 @@ robot = "robot.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-robot = ["viewer/static/*"]
+robot = ["viewer/static/**/*"]
 
 [tool.uv]
 # Bump torch by editing the index below (cu130 wheels cover the RTX 5060 Ti, sm_120).

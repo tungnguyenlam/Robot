@@ -1,6 +1,6 @@
 // Pure canvas helpers for the stage overlay. Everything here draws in screen pixels: callers pass
 // already-projected points, or a scale `s` plus the current pan offset through the canvas transform.
-import { COLOR } from "./state.js?v=5";
+import { COLOR } from "./state.js?v=6";
 
 export const MANO_V = 778;
 export const HAND_SIDES = ["left", "right"];
@@ -27,9 +27,10 @@ export function queueLabel(text, [x, y], color) {
   labels.push({ text, x, y, color });
 }
 
-export function flushLabels(ctx, { x: ox, y: oy }, dpr) {
+export function flushLabels(ctx, { x: ox, y: oy }, dpr, show = true) {
   const queued = labels;
   labels = [];
+  if (!show) return;
   const H = Math.round(18 * dpr), padX = 6 * dpr, dot = 7 * dpr, gap = 2 * dpr, edge = 4 * dpr;
   ctx.font = `500 ${Math.round(12 * dpr)}px "Plex Sans", system-ui, sans-serif`;
   ctx.textBaseline = "middle";

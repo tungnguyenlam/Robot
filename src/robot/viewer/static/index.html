@@ -9,7 +9,8 @@
     // Apply the saved theme before first paint.
     try { const t = JSON.parse(localStorage.getItem("robot-viewer:theme")); if (t) document.documentElement.dataset.theme = t; } catch {}
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=5" />
+  <script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script>
+  <link rel="stylesheet" href="/static/style.css?v=6" />
 </head>
 <body>
   <svg hidden>
@@ -62,6 +63,16 @@
       </header>
 
       <div id="stage-area" class="stage-area">
+        <div id="view3d" class="view3d" hidden>
+          <canvas tabindex="-1" role="img" aria-label="3D view of the hands and the object"></canvas>
+          <div id="v3-views" class="segmented v3-views" role="group" aria-label="Viewpoint">
+            <button data-view3d="start" aria-pressed="false" title="Stand beside the hand">Default</button>
+            <button data-view3d="head" aria-pressed="false" title="Look through the head camera, as in the video">Head camera</button>
+            <button data-view3d="side" aria-pressed="false" title="Look from the side, where distance errors show">Side</button>
+            <button data-view3d="top" aria-pressed="false" title="Look straight down">Top</button>
+          </div>
+          <div id="v3-foot" class="v3-foot"><div id="v3-read" class="v3-read" hidden></div></div>
+        </div>
         <div id="stage" class="stage">
           <div id="media" class="media">
             <video id="video" preload="auto" playsinline muted></video>
@@ -94,6 +105,7 @@
           <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
         </select>
         <button id="video-toggle" class="btn quiet" aria-pressed="true" title="Show or hide the video under the overlays (B)">Video</button>
+        <button id="toggle-3d" class="btn quiet" aria-pressed="false">3D</button>
         <button id="split" class="btn quiet" aria-pressed="false" title="Show depth or segmentation next to the video (V)">Split</button>
       </div>
 
@@ -230,6 +242,8 @@
         <dt><kbd>G</kbd></dt><dd>Hide or show the model overlay</dd>
         <dt><kbd>B</kbd></dt><dd>Hide or show the video</dd>
         <dt><kbd>V</kbd></dt><dd>Split view with depth or segmentation</dd>
+        <dt><kbd>3</kbd></dt><dd>3D view. Drag to turn, scroll to zoom, right-drag to pan</dd>
+        <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk through the 3D view, <kbd>Q</kbd> <kbd>E</kbd> down and up</dd>
         <dt><kbd>C</kbd></dt><dd>Build the command to run a model</dd>
         <dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Reload runs and indexes</dd>
       </dl>
@@ -238,6 +252,6 @@
   </dialog>
 
   <div id="toasts" class="toasts"></div>
-  <script type="module" src="/static/app.js?v=5"></script>
+  <script type="module" src="/static/app.js?v=6"></script>
 </body>
 </html>

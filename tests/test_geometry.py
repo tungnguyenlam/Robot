@@ -1,6 +1,6 @@
 import numpy as np
 
-from robot.data.geometry import box_corners, project, scale_intrinsics, transform_points
+from robot.data.geometry import box_corners, estimate_up, project, scale_intrinsics, transform_points
 from robot.data.schema import Annotations, Clip, SequenceMeta
 from robot.data.transforms import CenterCrop, Compose, Resize
 
@@ -54,3 +54,21 @@ def test_box_corners_transform():
     T = np.eye(4)
     T[:3, 3] = [0, 0, 5]
     assert np.allclose(transform_points(T, c).mean(0), [0, 0, 5])
+
+
+def test_estimate_up_finds_the_table_and_not_the_wall():
+    rng = np.random.default_rng(1)
+    up = np.array([0.1, -0.7, -0.7]) / np.linalg.norm([0.1, -0.7, -0.7])
+    a = np.cross(up, [1.0, 0, 0])
+    a /= np.linalg.norm(a)
+    b = np.cross(up, a)
+    uv = lambda n: rng.uniform(-0.5, 0.5, (2, n, 1))  # noqa: E731
+    u, v = uv(3000)
+    table = u * a + v * b + [0, 0.2, 1.0]
+    u, v = uv(6000)  # a larger wall standing on the table must lose
+    wall = u * a + v * up + [0, 0.0, 1.5]
+    pts = np.concatenate([table, wall]) + rng.normal(0, 0.002, (9000, 3))
+    got, share = estimate_up(pts)
+    assert np.degrees(np.arccos(min(1.0, float(got @ up)))) < 1.0
+    assert 0.25 < share < 0.45
+    assert estimate_up(np.zeros((5, 3))) == (None, 0.0)

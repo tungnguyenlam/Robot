@@ -1,8 +1,11 @@
 // Lazy, chunked loading of annotations, meshes, point clouds and model output.
-import { S, CHUNK, api, apiBuffer, enc, hasMod, hooks, seqPath, toast } from "./state.js?v=5";
-import { hslRgb } from "./render.js?v=5";
+import { S, CHUNK, api, apiBuffer, enc, hasMod, hooks, seqPath, toast } from "./state.js?v=6";
+import { hslRgb } from "./render.js?v=6";
 
 export const chunkStart = (f) => Math.floor(f / CHUNK) * CHUNK;
+
+// Ego4D nouns read like "mold_(mold,_molder,_mould)"; keep the first word.
+export const objectName = (o) => o.label.replace(/_?\(.*$/, "").replaceAll("_", " ") || o.label;
 
 const hasFrameAnnotations = (m) =>
   m.has_hand_pose || m.has_object_pose || ["hand_box", "object_box", "gaze", "seg_sparse"].some((k) => hasMod(m, k));
@@ -135,7 +138,7 @@ export function sceneCloud() {
     .then((b) => {
       if (token !== S.seqToken) return;
       const N = new Uint32Array(b, 0, 1)[0];
-      const sc = { N, xyz: new Float32Array(b, 4, 3 * N), label: new Int16Array(b, 4 + 12 * N, N), color: new Uint8Array(3 * N) };
+      const sc = { N, xyz: new Float32Array(b, 4, 3 * N), label: new Int16Array(b, 4 + 12 * N, N), rgb: new Uint8Array(b, 4 + 14 * N, 3 * N), color: new Uint8Array(3 * N) };
       for (let k = 0; k < N; k++) sc.color.set(hslRgb((sc.label[k] * 137.508) % 360, 0.6, 0.6), 3 * k);
       S.scene = sc;
       hooks.redraw();

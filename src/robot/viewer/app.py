@@ -12,6 +12,7 @@ Run on amdserver, where the data lives:   robot viewer --host 0.0.0.0 --port 876
 
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import logging
@@ -32,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 
 from robot.data.adapters import ADAPTERS
 from robot.data.contact import DEFAULT_THRESHOLD_M, hand_object_distance
-from robot.data.geometry import BOX_EDGES, box_corners, project, transform_points
+from robot.data.geometry import BOX_EDGES, box_corners, estimate_up, project, transform_points
 from robot.data.index import SequenceIndex, index_path
 from robot.data.loader import EgoLoader, frame_indices_at
 from robot.data.schema import (
@@ -53,6 +54,8 @@ logger = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 FACET_TAGS = ("participant", "split", "category_name", "human", "task", "scenario", "device")
 MAX_ANN_FRAMES = 900
+MAX_DEPTH_FRAMES = 30
+POSE_DECIMALS = 5  # 0.01 mm; the default 3 decimals make small objects tremble in the 3D view
 MANO_VERTS = 778
 RUNS_ROOT: Path | None = None
 
@@ -136,16 +139,16 @@ def _summarize_metrics(raw: dict[str, Any] | None) -> dict[str, Any] | None:
     return {k: raw[k] for k in _METRIC_SUMMARY_KEYS if k in raw}
 
 
-def _clean(x: Any) -> Any:
-    """Make numpy objects JSON-safe. NaN and inf become null, and floats are rounded."""
+def _clean(x: Any, nd: int = 3) -> Any:
+    """Make numpy objects JSON-safe. NaN and inf become null, and floats are rounded (poses more finely)."""
     if isinstance(x, np.ndarray):
-        return _clean(x.tolist())
+        return _clean(x.tolist(), nd)
     if isinstance(x, (list, tuple)):
-        return [_clean(v) for v in x]
+        return [_clean(v, nd) for v in x]
     if isinstance(x, dict):
-        return {k: _clean(v) for k, v in x.items()}
+        return {k: _clean(v, POSE_DECIMALS if k.startswith("T_") else nd) for k, v in x.items()}
     if isinstance(x, (float, np.floating)):
-        return None if not math.isfinite(x) else round(float(x), 3)
+        return None if not math.isfinite(x) else round(float(x), nd)
     if isinstance(x, np.integer):
         return int(x)
     if isinstance(x, np.bool_):
@@ -430,6 +433,39 @@ def create_app() -> FastAPI:
             + sc.rgb[k].astype(np.uint8).tobytes()
         )
 
+    @lru_cache(maxsize=64)
+    def _world(gen: int, dataset: str, sid: str) -> dict[str, Any]:
+        """Vertical direction of the world frame, and the lowest height any object reaches along it."""
+        meta = st.meta(dataset, sid)
+        ad = st.loader.adapter(dataset)
+        sc = ad.load_scene(meta) if "scene" in meta.modalities else None
+        up, support = estimate_up(sc.xyz) if sc is not None and len(sc.xyz) else (None, 0.0)
+        out: dict[str, Any] = {"up": [0.0, -1.0, 0.0], "ground": None, "source": "camera"}
+        if up is not None:
+            out.update(up=up, source="scene", support=support)
+        ann = _raw_annotations(gen, dataset, sid, 0, min(meta.num_frames, MAX_ANN_FRAMES))
+        if ann.T_world_cam is not None:
+            lows = []
+            for o in ann.objects:
+                c = box_corners(o.dimensions)
+                for t in np.flatnonzero(o.valid)[::5]:
+                    T = ann.T_world_cam[t] @ o.T_cam_obj[t]
+                    if np.isfinite(T).all():
+                        lows.append(float((transform_points(T, c) @ np.asarray(out["up"])).min()))
+            # A low percentile, so one bad annotated frame does not sink the grid.
+            out["ground"] = float(np.percentile(lows, 5)) if lows else None
+        return _clean(out, POSE_DECIMALS)
+
+    @lru_cache(maxsize=24)
+    def _depth_block(gen: int, dataset: str, sid: str, start: int, end: int, step: int) -> bytes:
+        """Gzipped ``uint32 [frames, height, width, step]`` + ``uint16`` millimetres (0 = no reading)."""
+        _ = gen
+        d = st.loader.adapter(dataset).load_depth(st.meta(dataset, sid), np.arange(start, end))
+        if d is None:
+            raise HTTPException(404, f"no depth for {dataset}/{sid}")
+        mm = np.clip(np.round(d[:, ::step, ::step] * 1000), 0, 65535).astype("<u2")
+        return gzip.compress(np.array([*mm.shape, step], "<u4").tobytes() + mm.tobytes(), 1)
+
     @lru_cache(maxsize=256)
     def _mesh(gen: int, dataset: str, rel: str) -> dict[str, Any]:
         _ = gen
@@ -575,6 +611,7 @@ def create_app() -> FastAPI:
                         "T_cam_obj": np.full((T, 4, 4), np.nan, dtype=np.float32),
                         "bbox_2d": np.full((T, 4), np.nan, dtype=np.float32),
                         "dimensions": np.asarray(o.dimensions, dtype=np.float32),
+                        "mesh_path": o.mesh_path,
                     }
                     obj_map[o.object_id] = entry
                 entry["valid"][out_t] = bool(o.valid[li])
@@ -591,6 +628,8 @@ def create_app() -> FastAPI:
         _annotations.cache_clear()
         _hand_mesh.cache_clear()
         _scene.cache_clear()
+        _world.cache_clear()
+        _depth_block.cache_clear()
         _mesh.cache_clear()
         _imu_summary.cache_clear()
         _load_window_clip.cache_clear()
@@ -794,6 +833,29 @@ def create_app() -> FastAPI:
             payload = _scene(gen, dataset, sid, n_clamped)
         return Response(payload, media_type="application/octet-stream", headers={"Cache-Control": "max-age=3600"})
 
+    @app.get("/api/world/{dataset}/{sid}")
+    def world(dataset: str, sid: str) -> Any:
+        gen = _current_gen()
+        with key_locks.get(("world", gen, dataset, sid)):
+            return JSONResponse(_world(gen, dataset, sid))
+
+    @app.get("/api/depth/{dataset}/{sid}")
+    def depth(dataset: str, sid: str, start: int = 0, end: int | None = None, step: int = 3) -> Response:
+        """Raw metric depth for a few frames, sampled every ``step`` pixels of the RGB grid."""
+        meta = st.meta(dataset, sid)
+        if "depth" not in meta.modalities:
+            raise HTTPException(404, f"no depth for {dataset}/{sid}")
+        s_i = min(max(start, 0), meta.num_frames - 1)
+        e_i = min(max(end if end is not None else s_i + 1, s_i + 1), meta.num_frames, s_i + MAX_DEPTH_FRAMES)
+        gen, step_i = _current_gen(), min(max(step, 1), 16)
+        with key_locks.get(("depth", gen, dataset, sid, s_i, e_i, step_i)):
+            payload = _depth_block(gen, dataset, sid, s_i, e_i, step_i)
+        return Response(
+            payload,
+            media_type="application/octet-stream",
+            headers={"Content-Encoding": "gzip", "Cache-Control": "max-age=3600"},
+        )
+
     @app.get("/api/mesh/{dataset}")
     def mesh(dataset: str, path: str) -> Any:
         st.ensure_dataset(dataset)
@@ -847,7 +909,7 @@ def create_app() -> FastAPI:
             },
         })
 
-    @app.get("/api/modality/{dataset}/{sid}/{kind}/{index}.png")
+    @app.get("/api/modality/{dataset}/{sid}/{kind}/{index}")
     def modality_image(dataset: str, sid: str, kind: str, index: int, w: int = 640) -> Response:
         from PIL import Image
 
@@ -871,8 +933,11 @@ def create_app() -> FastAPI:
         w_clamped = min(max(w, 64), 1920)
         img.thumbnail((w_clamped, w_clamped), Image.NEAREST)
         buf = io.BytesIO()
-        img.save(buf, "PNG")
-        return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+        # Depth is a colour picture here (numbers come from /api/depth), so lossy is fine and 11x smaller.
+        # Segment colours are labels: keep them exact.
+        fmt, opts = ("webp", {"quality": 80, "method": 0}) if kind == "depth" else ("png", {})
+        img.save(buf, fmt, **opts)
+        return Response(buf.getvalue(), media_type=f"image/{fmt}", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/api/sequence/{dataset}/{sid}/imu")
     def imu(dataset: str, sid: str, points: int = 1500) -> Any:
@@ -1008,6 +1073,8 @@ def create_app() -> FastAPI:
                     "corners_2d": corners,
                     "bbox_2d": o["bbox_2d"],
                     "dimensions": o["dimensions"],
+                    "mesh_path": o["mesh_path"],
+                    "T_cam_obj": np.where(o["valid"][:, None, None], o["T_cam_obj"], np.nan)[:, :3],
                     "depth": [
                         float(o["T_cam_obj"][t, 2, 3])
                         if (o["valid"][t] and np.isfinite(o["T_cam_obj"][t, 2, 3]))
@@ -1151,7 +1218,7 @@ def create_app() -> FastAPI:
         )
 
     # ------------------------------------------------------------------ media
-    @app.get("/api/frame/{dataset}/{sid}/{index}.jpg")
+    @app.get("/api/frame/{dataset}/{sid}/{index}.webp")
     def frame(dataset: str, sid: str, index: int, w: int = 480) -> Response:
         from PIL import Image
 
@@ -1161,8 +1228,8 @@ def create_app() -> FastAPI:
         w_clamped = min(max(w, 64), 1920)
         img.thumbnail((w_clamped, w_clamped))
         buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=85)
-        return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+        img.save(buf, "WEBP", quality=80, method=2)
+        return Response(buf.getvalue(), media_type="image/webp", headers={"Cache-Control": "max-age=86400"})
 
     @app.api_route("/video/{dataset}/{sid}", methods=["GET", "HEAD"])
     def video(dataset: str, sid: str, request: Request) -> Response:

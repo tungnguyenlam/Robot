@@ -235,3 +235,21 @@
 - **Fixed:** `nullVISOR interpolated` text; arrow keys stop stepping after picking a run; split view leaving depth on.
 - Modules: `state`, `data`, `stage`, `render`, `timeline`, `browser`, `inspector`, `terminal`, `app`. IBM Plex Sans/Mono (OFL) are self-hosted in `static/fonts/`.
 - The previous UI was never committed; it is saved at `refs/backup/viewer-20261222` (`git checkout refs/backup/viewer-20261222 -- src/robot/viewer/static`).
+
+## 2026-12-23 - 3D view in the viewer, and a storage format rule
+
+- **3D view** (`3D` button or key `3`): orbit or walk around the hands, the CAD object and the filmed
+  scene at real scale, for ground truth and the selected run. Reason: the video overlay hides depth
+  error. Example, kettle `ZY20210800001-H1-C12-N27-S165-s01-T1` frame 60, `fp-plus-wilor`: the hand is
+  only 16 mm too near and 3 mm sideways, but floats 34 mm from the predicted kettle while the true hand
+  touches it.
+- Data: HOI4D has everything. EPIC and Ego4D have no depth or camera pose, so only a run's hand mesh is 3D.
+- New endpoints `/api/depth` (exact mm, gzip) and `/api/world` (up direction from the room scan: median
+  3°, 95% within 16° of an object axis, 120 sequences). Predictions now include `T_cam_obj`; `T_*` arrays
+  are rounded to 5 decimals instead of 3.
+- Distances in the 3D view are surface to surface (touch < 5 mm). The timeline contact lane still uses
+  the box proxy in `data/contact.py`, so the two can disagree.
+- **Storage rule** (now in `AGENTS.md`): exact values lossless, look-at-only images lossy WebP. Viewer
+  depth previews 195 to 17 KB, still frames 103 to 42 KB. `/api/frame` now ends in `.webp` and
+  `/api/modality` has no extension.
+- three.js 0.170.0 (MIT) is self-hosted in `static/vendor/`. 70 tests pass.

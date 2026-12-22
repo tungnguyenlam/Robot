@@ -194,3 +194,32 @@ def test_viewer_hand_mesh_contact_scene():
     sc = c.get(f"/api/scene/hoi4d/{m.sequence_id}?n=5000").content
     N = int(np.frombuffer(sc[:4], "<u4")[0])
     assert N == 5000 and len(sc) == 4 + 17 * N
+
+
+@require_index("hoi4d")
+def test_viewer_depth_world_and_previews():
+    from fastapi.testclient import TestClient
+
+    from robot.viewer.app import create_app
+
+    L = EgoLoader(modalities=["rgb"])
+    m = next(x for x in L.index("hoi4d").metas if {"depth", "scene", "seg"} <= set(x.modalities))
+    c = TestClient(create_app())
+
+    raw = c.get(f"/api/depth/hoi4d/{m.sequence_id}?start=4&end=6&step=3")
+    assert raw.headers["content-encoding"] == "gzip"
+    n, h, w, step = np.frombuffer(raw.content[:16], "<u4")
+    assert (n, h, w, step) == (2, m.height // 3, m.width // 3, 3)
+    mm = np.frombuffer(raw.content[16:], "<u2").reshape(n, h, w)
+    # Compression must not change a single value.
+    want = L.adapter("hoi4d").load_depth(m, np.array([5]))[0][::3, ::3]
+    np.testing.assert_array_equal(mm[1], np.round(want * 1000).astype(np.uint16))
+
+    world = c.get(f"/api/world/hoi4d/{m.sequence_id}").json()
+    assert world["source"] == "scene" and abs(np.linalg.norm(world["up"]) - 1) < 1e-3
+    assert world["ground"] is not None
+
+    base = f"/api/modality/hoi4d/{m.sequence_id}"
+    assert c.get(f"{base}/depth/5?w=320").headers["content-type"] == "image/webp"
+    assert c.get(f"{base}/seg/5?w=320").headers["content-type"] == "image/png"
+    assert c.get(f"/api/frame/hoi4d/{m.sequence_id}/5.webp?w=160").headers["content-type"] == "image/webp"

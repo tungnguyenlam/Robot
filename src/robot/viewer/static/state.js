@@ -84,6 +84,7 @@ export const modName = (k) => MODALITY_NAMES[k] || k.replaceAll("_", " ");
 
 export const LAYER_GROUPS = [
   { id: "model", label: "Model" },
+  { id: "truth", label: "Truth" },
   { id: "hands", label: "Hands" },
   { id: "object", label: "Object" },
   { id: "scene", label: "Scene" },
@@ -113,6 +114,19 @@ export const LAYERS = [
   { key: "scene", group: "scene", label: "Point cloud", color: "#8fa3b0", on: false, mod: "scene" },
   { key: "depth", group: "scene", label: "Depth", color: "#5fc7c2", on: false, mod: "depth", paused: true },
   { key: "seg", group: "scene", label: "Segmentation", color: COLOR.mask, on: false, mod: "seg", paused: true },
+
+  // The 3D view has its own switches; `is3d` keeps the two sets apart.
+  { key: "v3_model_hand", is3d: true, group: "model", label: "Hand", color: COLOR.modelRight, on: true },
+  { key: "v3_model_object", is3d: true, group: "model", label: "Object", color: COLOR.modelObject, on: true },
+  { key: "v3_hand", is3d: true, group: "truth", label: "Hand", color: COLOR.gtRight, on: true, needs: "has_hand_pose" },
+  { key: "v3_object", is3d: true, group: "truth", label: "Object", color: COLOR.gtObject, on: true, mod: "mesh" },
+  { key: "v3_surface", is3d: true, group: "scene", label: "Filmed scene", color: "#8fa3b0", on: true, mod: "depth" },
+  { key: "v3_picture", is3d: true, group: "scene", label: "Video", color: "#8fa3b0", on: true, without: "depth" },
+  { key: "v3_cloud", is3d: true, group: "scene", label: "Room scan", color: "#8fa3b0", on: false, mod: "scene" },
+  { key: "v3_contact", is3d: true, group: "scene", label: "Contact", color: COLOR.contact, on: true, mod: "mesh", hand: true },
+  { key: "v3_path", is3d: true, group: "scene", label: "Hand path", color: COLOR.gtRight, on: false, mod: "camera_pose", hand: true },
+  { key: "v3_camera", is3d: true, group: "scene", label: "Head camera", color: "#8fa3b0", on: true },
+  { key: "v3_grid", is3d: true, group: "scene", label: "10 cm grid", color: "#8fa3b0", on: true },
 ];
 
 // ── per-viewer preferences (best effort) ──
@@ -147,6 +161,7 @@ export const S = {
   // stage
   layers: Object.fromEntries(LAYERS.map((l) => [l.key, layerPrefs[l.key] ?? l.on])),
   zoom: { k: 1, x: 0, y: 0 }, split: false, hideVideo: false,
+  want3d: false, view3d: false, // asked for, and actually showing (not every sequence has 3D data)
 
   // request tokens: a response is dropped when its token is no longer current
   listToken: 0, seqToken: 0, predToken: 0,
@@ -184,12 +199,19 @@ export function layerAvailable(l, m) {
     const hands = (p.has_hands?.length || 0) > 0;
     if (l.key === "pred_hands") return hands;
     if (l.key === "pred_mesh") return !!p.has_mano && !!(m.intrinsics || p.K);
-    if (l.key === "pred_objects") return !!p.has_objects;
+    if (l.key === "v3_model_hand") return !!p.has_mano && !!(m.intrinsics || p.K);
+    if (l.key === "pred_objects" || l.key === "v3_model_object") return !!p.has_objects;
     return hands && !!m.has_hand_pose;
   }
   if (l.needs) return !!m[l.needs];
+  if (l.hand && !m.has_hand_pose && !S.pred?.has_mano) return false;
+  if (l.without) return !hasMod(m, l.without);
   return l.mod ? hasMod(m, l.mod) : true;
 }
+
+// Something to stand around: poses from the dataset, or a hand mesh from the selected run.
+export const has3d = (m) =>
+  (!!m.intrinsics && (m.has_hand_pose || (m.has_object_pose && hasMod(m, "mesh")))) || (!!S.pred?.has_mano && !!(m.intrinsics || S.pred.K));
 
 // ── names ──
 

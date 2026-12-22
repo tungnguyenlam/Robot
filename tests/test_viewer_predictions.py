@@ -181,6 +181,9 @@ def test_prediction_multi_window_and_projection(synthetic_runs: Path, client: Te
     assert obj["label"] == "Mug"
     assert len(obj["corners_2d"]) == 6
     assert len(obj["corners_2d"][0]) == 8
+    # The pose itself is sent for the 3D view, finer than the 3 decimals used elsewhere.
+    T = np.array(obj["T_cam_obj"][0])
+    assert T.shape == (3, 4) and np.allclose(T[:, :3] @ T[:, :3].T, np.eye(3), atol=1e-4)
     assert all(pt[0] is not None and pt[1] is not None for pt in obj["corners_2d"][0])
 
     # Sequence metrics from metrics.json
