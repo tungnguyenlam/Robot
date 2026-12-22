@@ -110,7 +110,19 @@ It is wrist depth, not finger shape. Error along the camera ray (+ is too far aw
 
 - The old low value was not better physics. Hands floated in front of the object: 54% of contact frames had no overlap at all, against 25% for the true hands.
 - The fixed model is given WiLoR wrists in the convention it was trained on. On HOI4D these are 70 mm too far away, and it only pulls them back by about 41 mm. The 29 mm left over presses hands into objects.
-- **Check without ground truth:** shifting each StableHand track by its median gap to our own WiLoR wrist removes the bias (-4 mm). For `wilor_stablehand_wrist`, penetration drops from 3.67 to 2.09 mm and MPJPE on frames WiLoR saw from 50.7 to 48.4 mm (WiLoR: 49.3). Contact F1 falls from 0.714 to 0.695. Not implemented.
+- **Optional correction, no ground truth needed** (`anchor_to_proposal`, CLI `--anchor-wrist`, off by default): shift each StableHand track by its median offset to our own WiLoR wrist.
+
+| | MPJPE (mm) | Wrist (mm) | Penetration (mm) | Contact F1 | EPIC in mask | Ego4D in box |
+|---|---:|---:|---:|---:|---:|---:|
+| `wilor` | **47.9** | **54.2** | 3.27 | **0.733** | **60.6%** | **78.8%** |
+| `wilor_stablehand` | 59.3 | 55.0 | 4.14 | 0.675 | 43.6% | 60.4% |
+| `wilor_stablehand`, anchored | 59.2 | 54.9 | 2.21 | 0.659 | 49.6% | 62.4% |
+| `wilor_stablehand_wrist` | 53.6 | 55.0 | 3.67 | 0.714 | 44.9% | 62.2% |
+| `wilor_stablehand_wrist`, anchored | 50.6 | 54.9 | 2.14 | 0.695 | 54.2% | 66.3% |
+
+  Jitter is unchanged. Contact F1 drops because hands miss some true contacts again (recall 0.735 to 0.666 in wrist mode).
+  Shifting only the depth was worse (wrist mode: MPJPE 56.1 mm, EPIC 42.0%), so the whole position is shifted.
+
 - Averages hide errors in both directions. In contact frames WiLoR is at least 5 mm too deep in 17% and 5 mm too shallow in 18%.
 
 ### 3.3 Rigid 30-sequence subset (baseline reference for FoundationPose merge)

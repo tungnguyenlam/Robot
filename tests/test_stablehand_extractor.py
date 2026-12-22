@@ -15,6 +15,7 @@ from robot.extractors.stablehand import (
     DEFAULT_STABLEHAND_PYTHON,
     DEFAULT_STABLEHAND_ROOT,
     StableHandExtractor,
+    anchor_to_wrists,
     axis_angle_to_matrix,
     build_canonical_frame,
     camera_poses_to_canonical,
@@ -295,6 +296,27 @@ def test_keep_proposal_hands_only_where_detected():
     for n, v in before.items():  # undetected frame untouched
         np.testing.assert_allclose(getattr(r, n)[1], v[1])
     assert r.valid.all() and not out["left"].valid.any()
+
+
+def test_anchor_to_wrists_removes_constant_offset_only():
+    K = np.array([[900.0, 0, 640], [0, 900.0, 360], [0, 0, 1]])
+    T = 5
+    hands = {s: HandTrack.empty(s, T) for s in HAND_SIDES}
+    h = hands["right"]
+    h.valid[:] = True
+    h.joints_3d[:] = np.random.default_rng(1).normal([0, 0, 0.6], 0.03, (T, 21, 3))
+    h.mano_trans[:] = h.joints_3d[:, 0] - 0.09
+    before = h.joints_3d.copy()
+    offset = np.array([0.01, -0.02, -0.03])
+    wrists = {"left": np.full((T, 3), np.nan), "right": before[:, 0] + offset}
+    wrists["right"][1] += 0.5  # one bad detection must not matter
+    wrists["right"][4] = np.nan  # nor a missed frame
+    ann = Annotations(frame_indices=np.arange(T), timestamps=np.arange(T) / 15.0, hands=hands, objects=[], T_world_cam=None)
+    out = anchor_to_wrists(ann, wrists, K).hands
+    np.testing.assert_allclose(out["right"].joints_3d, before + offset, atol=1e-6)
+    np.testing.assert_allclose(out["right"].mano_trans, before[:, 0] - 0.09 + offset, atol=1e-6)
+    np.testing.assert_allclose(out["right"].joints_2d, project(before.reshape(-1, 3) + offset, K).reshape(T, 21, 2), atol=1e-2)
+    assert not out["left"].valid.any()
 
 
 def test_neutral_depth_signal_and_move_wrists():

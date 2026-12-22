@@ -109,6 +109,7 @@ def _build_extractor(
     device: str,
     n_steps: int,
     t_start_mode: str,
+    anchor_wrist: bool = False,
 ) -> tuple[Any, list[Any]]:
     """Instantiate the requested extractor and return ``(extractor, closeables)``."""
     from robot.extractors.stablehand import StableHandExtractor
@@ -123,6 +124,7 @@ def _build_extractor(
             proposal_mode="extractor",
             proposal_extractor=wilor_ext,
             hand_source="proposal" if name == "wilor_stablehand_wrist" else "stablehand",
+            anchor_to_proposal=anchor_wrist,
             camera_mode=camera_mode,
             n_steps=n_steps,
             t_start_mode=t_start_mode,
@@ -176,6 +178,7 @@ def run_sequence_inference(
     device: str = "cuda:0",
     n_steps: int = 20,
     t_start_mode: str = "min_all",
+    anchor_wrist: bool = False,
     run_dir: Path | None = None,
     run_name: str | None = None,
     extractor_instance: Any | None = None,
@@ -183,6 +186,8 @@ def run_sequence_inference(
     """Run chunked pose inference on one indexed sequence and save viewer-ready clips."""
     if extractor is None:
         extractor = DATASET_DEFAULT_EXTRACTOR.get(dataset, DEFAULT_EXTRACTOR)
+    if anchor_wrist and extractor not in ("wilor_stablehand", "wilor_stablehand_wrist"):
+        raise ValueError(f"anchor_wrist needs WiLoR and StableHand together, not {extractor!r}")
     idx = SequenceIndex.load(dataset)
     if sequence_id not in idx:
         raise KeyError(f"Unknown sequence {dataset}/{sequence_id}")
@@ -216,6 +221,7 @@ def run_sequence_inference(
         "device": device,
         "n_steps": n_steps,
         "t_start_mode": t_start_mode,
+        "anchor_wrist": anchor_wrist,
         "num_windows": len(windows),
         "num_frames": total_selected,
     }
@@ -281,6 +287,7 @@ def run_sequence_inference(
                 device=device,
                 n_steps=n_steps,
                 t_start_mode=t_start_mode,
+                anchor_wrist=anchor_wrist,
             )
 
         with VideoReader(vpath) as vr:

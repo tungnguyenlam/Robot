@@ -289,3 +289,11 @@
   F1 mostly falls for WiLoR. F5's drift is real, but missing camera poses are not shown to cause it.
 - **Candidate, not implemented:** shift StableHand's track by its median gap to our WiLoR wrist. Wrist mode: penetration
   3.67 to 2.09 mm, MPJPE 50.7 to 48.4 mm on frames WiLoR saw (WiLoR 49.3), but Contact F1 0.714 to 0.695.
+
+## 2026-12-23 - Option: anchor StableHand's wrist path to WiLoR
+- `anchor_to_proposal=True` / `robot infer --anchor-wrist` shifts each StableHand track by its median offset to our WiLoR
+  wrist. Off by default. Needs no ground truth and leaves jitter unchanged.
+- **`hoi4d_val`, wrist mode** (`runs/20261223-025351-wilor-stablehand-wrist-anchored-hoi4d-val`): MPJPE 53.6 to 50.6,
+  penetration 3.67 to 2.14 mm, but Contact F1 0.714 to 0.695. Plain mode: MPJPE 59.3 to 59.2, penetration 4.14 to 2.21, F1 0.675 to 0.659.
+- **In the wild, wrist mode:** joints in mask 44.9 to 54.2% (EPIC), in box 62.2 to 66.3% (Ego4D). WiLoR still leads (60.6, 78.8).
+- Rejected: shifting depth only (MPJPE 56.1 mm, EPIC 42.0%). So part of the EPIC/Ego4D drift is a constant offset.

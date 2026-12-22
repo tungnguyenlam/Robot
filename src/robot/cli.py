@@ -117,6 +117,7 @@ def cmd_infer(args: argparse.Namespace) -> None:
         device=args.device,
         n_steps=args.n_steps,
         t_start_mode=args.t_start_mode,
+        anchor_wrist=args.anchor_wrist,
         run_name=args.run_name,
     )
 
@@ -180,6 +181,8 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--device", default="cuda:0")
     s.add_argument("--n-steps", type=int, default=20, help="StableHand diffusion steps")
     s.add_argument("--t-start-mode", default="min_all", choices=["min_all", "min_detected"])
+    s.add_argument("--anchor-wrist", action="store_true",
+                   help="shift StableHand's wrist path to WiLoR's median position (removes its constant offset)")
     s.add_argument("--run-name", default=None, help="optional run directory suffix")
     s.set_defaults(fn=cmd_infer)
 

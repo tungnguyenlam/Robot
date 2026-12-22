@@ -124,6 +124,27 @@ def move_wrists(hands: dict[str, HandTrack], wrists: dict[str, np.ndarray]) -> d
     return out
 
 
+def anchor_to_wrists(
+    refined: Annotations, wrists: dict[str, np.ndarray], K: np.ndarray | None
+) -> Annotations:
+    """Shift each refined track by its median offset to ``wrists[side]`` ``(T, 3)``, camera frame.
+
+    One constant shift per hand and clip, so the refined motion stays as smooth as it was.
+    ``wrists`` is NaN where the hand was not detected. Edits ``refined`` in place and returns it.
+    """
+    for side, out in refined.hands.items():
+        gap = wrists[side] - out.joints_3d[:, 0]
+        seen = out.valid & np.isfinite(gap).all(axis=1)
+        if not seen.any():
+            continue
+        moved = move_wrists({side: out}, {side: out.joints_3d[:, 0] + np.median(gap[seen], axis=0)})[side]
+        if K is not None:
+            moved.joints_2d = out.joints_2d.copy()
+            moved.joints_2d[out.valid] = project(moved.joints_3d[out.valid], np.asarray(K))
+        refined.hands[side] = moved
+    return refined
+
+
 def keep_proposal_hands(
     refined: Annotations, proposals: dict[str, HandTrack], K: np.ndarray | None
 ) -> Annotations:
@@ -863,6 +884,7 @@ class StableHandExtractor(PoseExtractor):
         vggt_dir: str | Path | None = None,
         gravity_down: str | tuple[float, float, float] = "ego",
         hand_source: Literal["stablehand", "proposal"] = "stablehand",
+        anchor_to_proposal: bool = False,
         keep_unobserved_hands: bool = False,
         t_start_mode: Literal["min_all", "min_detected"] = "min_all",
         timeout_s: float = 300.0,
@@ -889,6 +911,8 @@ class StableHandExtractor(PoseExtractor):
         if hand_source not in ("stablehand", "proposal"):
             raise ValueError(f"Unknown hand_source: {hand_source!r}")
         self.hand_source = hand_source
+        # Undo StableHand's constant position bias using the proposal's own (metric) wrists.
+        self.anchor_to_proposal = bool(anchor_to_proposal)
         self.keep_unobserved_hands = keep_unobserved_hands
         self.t_start_mode = t_start_mode
         self.timeout_s = float(timeout_s)
@@ -953,6 +977,7 @@ class StableHandExtractor(PoseExtractor):
 
     def _resolve_proposals(self, clip: Clip) -> tuple[dict[str, HandTrack], dict[str, np.ndarray] | None]:
         T = clip.annotations.num_frames
+        self._metric_wrists: dict[str, np.ndarray] | None = None
         if self.proposal_mode == "annotations":
             return clip.annotations.hands, None
         if self.proposal_mode == "extractor":
@@ -974,6 +999,7 @@ class StableHandExtractor(PoseExtractor):
             init_ann = self._resolved_proposal_extractor.extract(clip)
             conf_in = getattr(self._resolved_proposal_extractor, "last_conf_by_side", None)
             wrists = getattr(self._resolved_proposal_extractor, "last_upstream_wrist_by_side", None)
+            self._metric_wrists = {s: h.joints_3d[:, 0] for s, h in init_ann.hands.items()}
             hands = init_ann.hands if wrists is None else move_wrists(init_ann.hands, wrists)
             return hands, conf_in
         if self.proposal_mode == "wilor_cache":
@@ -1030,6 +1056,7 @@ class StableHandExtractor(PoseExtractor):
         T_canon_cam, cam_feats = camera_poses_to_canonical(T_world_cam, R_cfw, c0)
 
         hands_in, conf_in = self._resolve_proposals(clip)
+        own_wrists = self._metric_wrists or {s: h.joints_3d[:, 0] for s, h in hands_in.items()}
         proposal_world, proposal_cam, proposal_conf, betas = proposals_cam_to_stablehand(
             hands_in,
             T_canon_cam,
@@ -1106,6 +1133,8 @@ class StableHandExtractor(PoseExtractor):
             joints_canon_by_side=joints_canon_by_side,
             valid_by_side=valid_by_side,
         )
+        if self.anchor_to_proposal:
+            refined = anchor_to_wrists(refined, own_wrists, clip.K)
         if self.hand_source == "proposal":
             return keep_proposal_hands(refined, hands_in, clip.K)
         return refined

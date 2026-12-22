@@ -1,0 +1,45 @@
+seed: 0
+data:
+  clip_len: 16
+  fps: 15
+  modalities:
+  - rgb
+  - mesh
+  - seg
+  audio:
+    sample_rate: 16000
+    mono: true
+  scene_points: 8192
+  mesh_points: 1024
+  contact_threshold: 0.01
+  max_objects: 4
+  transforms:
+    resize: 256
+    center_crop:
+    - 256
+    - 256
+  adapter_kwargs: {}
+name: month2_eval
+eval:
+  splits_file: configs/data/month2_eval_splits.json
+  split: hoi4d_val
+  extractor: wilor_stablehand
+  extractor_kwargs:
+    anchor_to_proposal: true
+  frame_stride: 1
+  max_frames: 64
+  max_sequences: null
+  load_frames: true
+  save_predictions: true
+  save_prediction_frames: false
+  use_cache: null
+  use_mano: true
+  mesh_points: 1024
+  contact_threshold: 0.01
+  worst_k: 5
+  occlusion_iou_threshold: 0.15
+  camera_motion_buckets:
+    low_linear_mps: 0.05
+    high_linear_mps: 0.2
+    low_angular_dps: 5.0
+    high_angular_dps: 20.0
