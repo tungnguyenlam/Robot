@@ -47,6 +47,10 @@ Month 2 set out to reproduce the three core baselines (**StableHand**, **EgoGras
 
 ### 3.1 Overall comparison
 
+> **2026-12-23:** the `wilor_stablehand` and `stablehand` numbers in this report predate four input and decoding fixes.
+> After them `wilor_stablehand` scores MPJPE 59.28, PA 13.66, RTE 54.96 mm, contact F1 0.675 on `hoi4d_val`.
+> WiLoR alone is still ahead on MPJPE and PA. Causes and evidence: [STABLEHAND_INPUTS.md](STABLEHAND_INPUTS.md).
+
 | Metric | `wilor` (raw RGB) | `wilor_stablehand` (ARCTIC DiT, oracle cam) | Delta | `stablehand` (oracle GT proposals, `hoi4d_smoke` ref) |
 |---|---:|---:|---:|---:|
 | **MPJPE / W-MPJPE (mm) ↓** | **47.85** | 70.48 | +22.63 | 44.60 |

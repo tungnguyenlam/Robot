@@ -22,6 +22,8 @@ from robot.extractors.stablehand import (
     matrix_to_axis_angle,
     matrix_to_rot6d_cols,
     matrix_to_rot6d_rows,
+    move_wrists,
+    neutral_depth_signal,
     proposals_cam_to_stablehand,
     quat_wxyz_to_matrix,
     rot6d_to_matrix_cols,
@@ -250,6 +252,37 @@ def _load_one_hoi4d_clip(length: int = 32) -> Clip | None:
         return loader.load_clip("hoi4d", seqs[0].sequence_id, range(length), with_frames=False)
     except Exception:
         return None
+
+
+def test_ego_gravity_follows_first_camera():
+    # The guess is defined in the first camera, so it must not depend on the world frame.
+    T_wc = np.tile(np.eye(4), (2, 1, 1))
+    T_wc[:, :3, :3] = Rotation.from_euler("xyz", [20, -50, 130], degrees=True).as_matrix()
+    R_cfw, _ = build_canonical_frame(T_wc[0], gravity_down="ego")
+    R_ref, _ = build_canonical_frame(np.eye(4), gravity_down="ego")
+    np.testing.assert_allclose(R_cfw @ T_wc[0, :3, :3], R_ref, atol=1e-9)
+    # An upright camera looking at a table: its optical axis points forward and down.
+    assert R_ref[1, 2] < -0.5 and R_ref[2, 2] > 0.2
+
+
+def test_neutral_depth_signal_and_move_wrists():
+    hands = {s: HandTrack.empty(s, 3) for s in HAND_SIDES}
+    right = hands["right"]
+    right.valid[:2] = True
+    right.joints_3d[:2] = np.linspace(0.4, 0.6, 21)[None, :, None]
+    right.mano_trans[:2] = 0.1
+    sig = neutral_depth_signal(hands)
+    np.testing.assert_allclose(sig[:, 0], [[0, 1, 0]] * 3)  # never detected: upstream's filler
+    np.testing.assert_allclose(sig[2, 1], [0, 1, 0])
+    np.testing.assert_allclose(sig[:2, 1, 0] * sig[:2, 1, 1], 0.5, atol=1e-6)  # ratio * depth = hand z
+
+    wrists = {s: np.full((3, 3), np.nan) for s in HAND_SIDES}
+    wrists["right"][:2] = [0.0, 0.1, 0.7]
+    moved = move_wrists(hands, wrists)["right"]
+    np.testing.assert_allclose(moved.joints_3d[:2, 0], wrists["right"][:2], atol=1e-6)
+    np.testing.assert_allclose(moved.joints_3d[0] - moved.joints_3d[0, 0], right.joints_3d[0] - right.joints_3d[0, 0], atol=1e-6)
+    np.testing.assert_allclose(moved.mano_trans[0] - 0.1, wrists["right"][0] - 0.4, atol=1e-6)
+    np.testing.assert_allclose(right.joints_3d[0, 0], 0.4)  # input untouched
 
 
 @pytest.mark.skipif(not _HAS_STABLEHAND, reason="StableHand repo, conda env, or checkpoints not installed")

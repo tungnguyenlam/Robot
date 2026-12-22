@@ -23,6 +23,13 @@ world-space dual-hand motion. It requires:
      proposals (for oracle/synthetic-noise refinement benchmarks and smoke tests
      when WiLoR preprocessing is not installed).
 
+What the released (2026-09 "enhanced") checkpoints need from a WiLoR proposal, checked against
+upstream's ARCTIC caches: WiLoR's pooled ViT features, stock WiLoR wrist positions
+(:func:`~robot.extractors.wilor.wilor_wrist_upstream`), a depth cue
+(:func:`neutral_depth_signal` replaces VGGT-Omega, whose weights are gated), a roughly
+gravity-aligned frame, and for ``arctic`` adding MANO's average hand to the output fingers.
+See ``docs/STABLEHAND_INPUTS.md``.
+
 All coordinate-frame, 6D-rotation, and MANO conversions are implemented as pure-NumPy
 functions so they can be unit-tested on any machine without PyTorch or weights.
 """
@@ -33,6 +40,7 @@ import json
 import os
 import subprocess
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -56,12 +64,16 @@ CHECKPOINT_PRESETS: dict[str, dict[str, Any]] = {
         "qn_ckpt": "save/qn/model.pt",
         "normalizer_dir": "data/normalizers/arctic",
         "qn_sigma": (29.102446586693446, 11.377515771894934),
+        # Trained on ARCTIC MANO parameters whose fingers are relative to MANO's average hand,
+        # while its WiLoR input and upstream's FK are flat-hand. Decode by adding the mean back.
+        "fingers_relative_to_mean": True,
     },
     "hot3d": {
         "ckpt": "save/dit_hot3d/model.pt",
         "qn_ckpt": "save/qn/model.pt",
         "normalizer_dir": "data/normalizers/hot3d",
         "qn_sigma": (26.18328668456495, 3.9939303136949373),
+        "fingers_relative_to_mean": False,
     },
 }
 
@@ -73,6 +85,43 @@ GRAVITY_PRESETS: dict[str, tuple[float, float, float]] = {
     "hot3d": (0.0, -1.0, 0.0),
     "arctic": (0.0, 0.0, -1.0),
 }
+# "ego": gravity unknown, first camera is an upright head camera looking down at the hands.
+# The tilt is the median over StableHand's ARCTIC clips; on HOI4D val it does as well as gravity
+# from the room scan, while assuming a level camera ("opencv") puts hands outside the prior.
+EGO_CAMERA_TILT_DEG = 65.0
+
+# Median (WiLoR hand depth) / (VGGT-Omega scene depth) over StableHand's released ARCTIC caches.
+NEUTRAL_DEPTH_RATIO = 1.7
+
+
+def neutral_depth_signal(hands: dict[str, HandTrack]) -> np.ndarray:
+    """Quality Network depth cue ``(T, 2, 3)`` for clips without VGGT-Omega depth.
+
+    The channels are (scene depth at the hand, WiLoR hand depth / scene depth, validity).
+    Detected hands get a typical "scene depth agrees with the hand" value; undetected hands
+    get upstream's ``(0, 1, 0)``. An all-zero signal never occurs in upstream data and makes
+    the Quality Network distrust good hands (ARCTIC root-relative error 24 -> 30 mm), while
+    this one matches real VGGT-Omega depth there.
+    """
+    T = len(hands[HAND_SIDES[0]].valid)
+    out = np.zeros((T, 2, 3), dtype=np.float32)
+    out[..., 1] = 1.0
+    for si, side in enumerate(HAND_SIDES):
+        v = np.asarray(hands[side].valid, dtype=bool)
+        if v.any():
+            out[v, si, 0] = hands[side].joints_3d[v, :, 2].mean(axis=1) / NEUTRAL_DEPTH_RATIO
+            out[v, si, 1] = NEUTRAL_DEPTH_RATIO
+            out[v, si, 2] = 1.0
+    return np.nan_to_num(out)
+
+
+def move_wrists(hands: dict[str, HandTrack], wrists: dict[str, np.ndarray]) -> dict[str, HandTrack]:
+    """Translate each hand track rigidly so its wrist sits at ``wrists[side]`` ``(T, 3)``."""
+    out = {}
+    for side, h in hands.items():
+        d = (wrists[side] - h.joints_3d[:, 0]).astype(np.float32)
+        out[side] = replace(h, joints_3d=h.joints_3d + d[:, None], mano_trans=h.mano_trans + d)
+    return out
 
 
 # --------------------------------------------------------------------------- rotation helpers
@@ -194,7 +243,11 @@ def build_canonical_frame(
     R_wc0 = T0[:3, :3]
     c0 = T0[:3, 3].copy()
     R_cw0 = R_wc0.T
-    g = resolve_gravity_down(gravity_down)
+    if isinstance(gravity_down, str) and gravity_down.lower() == "ego":
+        tilt = np.radians(EGO_CAMERA_TILT_DEG)
+        g = R_wc0 @ np.array([0.0, np.cos(tilt), np.sin(tilt)])
+    else:
+        g = resolve_gravity_down(gravity_down)
     R_grav = gravity_align_rotation(R_cw0 @ g, up_plus_y=up_plus_y)
     R_cfw = R_grav @ R_cw0
     return R_cfw, c0
@@ -700,6 +753,13 @@ with torch.no_grad():
     pred_world = normalizer.inverse(x_pred.squeeze(0).cpu()).numpy()
     if trans_base is not None:
         recompose_residual_world_np(pred_world, trans_base.numpy())
+    if cfg.get("fingers_relative_to_mean"):
+        import smplx
+        for off, name, is_r in ((0, "MANO_LEFT.pkl", False), (54, "MANO_RIGHT.pkl", True)):
+            m = smplx.create(
+                os.path.join(mano_dir, name), "mano", use_pca=False, is_rhand=is_r, flat_hand_mean=False
+            )
+            pred_world[:, off + 6:off + 51] += m.hand_mean.numpy().reshape(1, 45)
 
     # Batched MANO FK in canonical world space -> 21 OpenPose joints per hand.
     from scipy.spatial.transform import Rotation as _Rot
@@ -764,6 +824,7 @@ class StableHandExtractor(PoseExtractor):
         n_steps: int = 20,
         seed: int = 42,
         qn_sigma: tuple[float, float] | None = None,
+        fingers_relative_to_mean: bool | None = None,
         quality_override: float | None = None,
         camera_mode: Literal["oracle", "vggt_cache", "identity"] = "oracle",
         proposal_mode: Literal["annotations", "wilor_cache", "extractor"] = "annotations",
@@ -774,7 +835,7 @@ class StableHandExtractor(PoseExtractor):
         scene_feat_key: str = "scene_pooled",
         depth_signal_dir: str | Path | None = None,
         vggt_dir: str | Path | None = None,
-        gravity_down: str | tuple[float, float, float] = "opencv",
+        gravity_down: str | tuple[float, float, float] = "ego",
         keep_unobserved_hands: bool = False,
         t_start_mode: Literal["min_all", "min_detected"] = "min_all",
         timeout_s: float = 300.0,
@@ -818,6 +879,11 @@ class StableHandExtractor(PoseExtractor):
             self.normalizer_dir = Path(normalizer_dir) if normalizer_dir is not None else None
             self.qn_sigma = tuple(qn_sigma) if qn_sigma is not None else CHECKPOINT_PRESETS["arctic"]["qn_sigma"]
 
+        if fingers_relative_to_mean is None:
+            fingers_relative_to_mean = CHECKPOINT_PRESETS.get(checkpoint, {}).get(
+                "fingers_relative_to_mean", False
+            )
+        self.fingers_relative_to_mean = bool(fingers_relative_to_mean)
         self.mano_dir = Path(mano_dir) if mano_dir is not None else self.repo_root / "data_loaders/mano_models"
 
         # Read checkpoint args.json if present to match proposal_orient_flip / tcanon convention.
@@ -877,7 +943,9 @@ class StableHandExtractor(PoseExtractor):
                     self._resolved_proposal_extractor = self.proposal_extractor
             init_ann = self._resolved_proposal_extractor.extract(clip)
             conf_in = getattr(self._resolved_proposal_extractor, "last_conf_by_side", None)
-            return init_ann.hands, conf_in
+            wrists = getattr(self._resolved_proposal_extractor, "last_upstream_wrist_by_side", None)
+            hands = init_ann.hands if wrists is None else move_wrists(init_ann.hands, wrists)
+            return hands, conf_in
         if self.proposal_mode == "wilor_cache":
             if self.wilor_dir is None:
                 raise ValueError("proposal_mode='wilor_cache' requires wilor_dir.")
@@ -887,7 +955,8 @@ class StableHandExtractor(PoseExtractor):
             return load_wilor_cache_as_hands(path, T=T)
         raise ValueError(f"Unknown proposal_mode: {self.proposal_mode!r}")
 
-    def _optional_caches(self, clip: Clip) -> dict[str, np.ndarray]:
+    def _conditioning(self, clip: Clip, hands: dict[str, HandTrack]) -> dict[str, np.ndarray]:
+        """Extra network inputs: caches when configured, else what WiLoR itself provides."""
         T = clip.annotations.num_frames
         cid = clip.meta.sequence_id
         extra: dict[str, np.ndarray] = {}
@@ -899,6 +968,10 @@ class StableHandExtractor(PoseExtractor):
                         [v["L_visual"][:T].astype(np.float32), v["R_visual"][:T].astype(np.float32)],
                         axis=1,
                     )
+        elif self.proposal_mode == "extractor":
+            vis = getattr(self._resolved_proposal_extractor, "last_visual_by_side", None)
+            if vis is not None:
+                extra["visual_feats_perhand"] = np.stack([vis[s] for s in HAND_SIDES], axis=1)
         if self.scene_feat_dir is not None:
             sp = self.scene_feat_dir / f"{cid}.npz"
             if sp.is_file():
@@ -910,6 +983,7 @@ class StableHandExtractor(PoseExtractor):
             if dp.is_file():
                 with np.load(dp) as d:
                     extra["depth_signal"] = d["depth_signal"][:T].astype(np.float32)
+        extra.setdefault("depth_signal", neutral_depth_signal(hands))
         return extra
 
     def extract(self, clip: Clip) -> Annotations:
@@ -932,7 +1006,7 @@ class StableHandExtractor(PoseExtractor):
             proposal_orient_flip=self.proposal_orient_flip,
             conf_by_side=conf_in,
         )
-        extra = self._optional_caches(clip)
+        extra = self._conditioning(clip, hands_in)
 
         with tempfile.TemporaryDirectory(prefix="robot_stablehand_") as tmp:
             in_path = os.path.join(tmp, "input.npz")
@@ -957,6 +1031,7 @@ class StableHandExtractor(PoseExtractor):
                 "seed": self.seed,
                 "qn_sigma": list(self.qn_sigma),
                 "t_start_mode": self.t_start_mode,
+                "fingers_relative_to_mean": self.fingers_relative_to_mean,
                 "quality_override": self.quality_override,
             }
             proc = subprocess.run(

@@ -253,3 +253,19 @@
   depth previews 195 to 17 KB, still frames 103 to 42 KB. `/api/frame` now ends in `.webp` and
   `/api/modality` has no extension.
 - three.js 0.170.0 (MIT) is self-hosted in `static/vendor/`. 70 tests pass.
+
+## 2026-12-23 - WiLoR + StableHand: why it lost to WiLoR, and four fixes
+- **Checkpoint:** no newer StableHand release exists. The post-paper "enhanced" one (2026-09-07) is what we
+  already run; it changed the camera/scene model (VGGT-Omega), not the hand estimator (still WiLoR).
+- **Fixes** (`extractors/stablehand.py`, `extractors/wilor.py`): add MANO's average hand to `dit_arctic`
+  fingers; feed wrists in the convention it was trained on; tilt-aware gravity (`gravity_down="ego"`, new
+  default); pass WiLoR image features and a neutral depth cue instead of zeros.
+- **`hoi4d_val` (`runs/20261223-015724-wilor-stablehand-hoi4d-val-fixed`):** MPJPE 70.5 to 59.3, PA 15.5 to
+  13.7, RTE 65.8 to 55.0 mm. WiLoR alone: 47.9 / 8.9 / 54.2.
+  **Worse:** penetration 2.17 to 4.14 mm (WiLoR 3.26). Contact F1 0.650 to 0.675 (WiLoR 0.733).
+- **Rules in:** StableHand helps smoothness and wrist position. **Rules out:** using it to improve hand shape.
+  Its released ARCTIC ground truth has a finger zero-pose mismatch that inflates WiLoR's error there
+  (PA 14.5 vs 6.4 mm corrected), so its reported ARCTIC PA gain should not be taken at face value.
+- Rejected on the way: gravity alone, higher input trust, colour-swapped input, mean-shifted input, `dit_hot3d`.
+- Older `wilor_stablehand` runs and the FP + StableHand table use the old settings; rerun before comparing.
+- Details: `docs/STABLEHAND_INPUTS.md`. 73 tests pass.

@@ -21,6 +21,7 @@ from robot.extractors.wilor import (
     flip_left_hand_mano,
     pack_wilor_arrays_to_annotations,
     wilor_cam_to_pinhole_trans,
+    wilor_wrist_upstream,
 )
 
 
@@ -195,6 +196,19 @@ def test_pack_wilor_arrays_missing_hand_masking():
         assert np.isfinite(rh.mano_trans[t]).all()
         np.testing.assert_allclose(rh.joints_2d[t], project(rh.joints_3d[t], K), atol=1e-4)
         assert np.isclose(confs["right"][t], 0.85)
+
+
+def test_wilor_wrist_upstream_matches_stock_full_image_translation():
+    K = np.array([[800.0, 0, 600.0], [0, 800.0, 300.0], [0, 0, 1]])
+    raw = {}
+    for side in HAND_SIDES:
+        raw[f"{side}_pred_cam"] = np.array([[8.0, 0.01, -0.02]])
+        raw[f"{side}_bbox"] = np.array([[700.0, 300.0, 800.0, 400.0]])
+        raw[f"{side}_box_size"] = np.array([250.0])
+        raw[f"{side}_kpts_3d_rel"] = np.full((1, 21, 3), 0.05)
+    w = wilor_wrist_upstream(raw, K, width=1280, height=720)["right"][0]
+    k = 2.0 / (250.0 * 8.0)  # image centre (640, 360), not the principal point
+    np.testing.assert_allclose(w, [0.01 + 110 * k + 0.05, -0.02 - 10 * k + 0.05, 800 * k + 0.05])
 
 
 # --------------------------------------------------------------------------- gated real-HOI4D smoke test

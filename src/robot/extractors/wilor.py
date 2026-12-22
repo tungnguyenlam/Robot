@@ -100,6 +100,29 @@ def wilor_cam_to_pinhole_trans(
     return np.array([tx, ty, tz], dtype=np.float64)
 
 
+def wilor_wrist_upstream(
+    raw: dict[str, np.ndarray], K: np.ndarray, width: int, height: int
+) -> dict[str, np.ndarray]:
+    """Camera-frame wrists ``(T, 3)`` per side in the convention StableHand was trained on.
+
+    StableHand's released WiLoR proposals use the stock WiLoR full-image translation: the
+    MANO *origin* (not the hand centroid) sits at depth ``2 f / (box_size * s)`` and the
+    principal point is the image centre. That puts hands a few centimetres too deep, an
+    offset the motion prior learned to undo, so it must be fed this and not
+    :func:`wilor_cam_to_pinhole_trans`. Reproduces the released ARCTIC caches to ~2 mm.
+    """
+    f = 0.5 * (float(K[0, 0]) + float(K[1, 1]))
+    out = {}
+    for side in HAND_SIDES:
+        cam = np.asarray(raw[f"{side}_pred_cam"], dtype=np.float64)
+        box = np.asarray(raw[f"{side}_bbox"], dtype=np.float64)
+        centre = 0.5 * (box[:, :2] + box[:, 2:4]) - 0.5 * np.array([width, height])
+        k = 2.0 / (np.asarray(raw[f"{side}_box_size"], dtype=np.float64) * cam[:, 0])
+        trans = np.stack([cam[:, 1] + centre[:, 0] * k, cam[:, 2] + centre[:, 1] * k, f * k], axis=1)
+        out[side] = trans + np.asarray(raw[f"{side}_kpts_3d_rel"], dtype=np.float64)[:, 0]
+    return out
+
+
 def pack_wilor_arrays_to_annotations(
     raw: dict[str, np.ndarray],
     K: np.ndarray,
@@ -248,6 +271,14 @@ pipe = WiLorHandPose3dEstimationPipeline(
     verbose=False,
 )
 
+# Mean of the final (normalized) ViT image tokens per hand crop. This is the ``visual_feats``
+# conditioning StableHand's released checkpoints were trained on; the first 18 tokens are
+# WiLoR's 16 pose + shape + camera queries.
+_vit = {}
+pipe.wilor_model.backbone.last_norm.register_forward_hook(
+    lambda _m, _i, o: _vit.__setitem__("feat", o[:, 18:].float().mean(dim=1).cpu().numpy())
+)
+
 
 def _process_clip(in_path: str, out_path: str) -> None:
     with np.load(in_path) as inp:
@@ -266,6 +297,7 @@ def _process_clip(in_path: str, out_path: str) -> None:
         out[f"{side}_box_size"] = np.full((T,), np.nan, dtype=np.float32)
         out[f"{side}_bbox"] = np.full((T, 4), np.nan, dtype=np.float32)
         out[f"{side}_conf"] = np.zeros((T,), dtype=np.float32)
+        out[f"{side}_visual"] = np.zeros((T, 1280), dtype=np.float32)
 
     for t in range(T):
         # Convert RGB -> BGR for YOLO + WiLor.forward (which flips last channel back to RGB).
@@ -297,7 +329,7 @@ def _process_clip(in_path: str, out_path: str) -> None:
         preds = pipe.predict_with_bboxes(
             img_bgr, bboxes, is_rights, rescale_factor=rescale_factor
         )
-        for p, c_val, conf_val in zip(preds, cls_list, confs):
+        for i, (p, c_val, conf_val) in enumerate(zip(preds, cls_list, confs)):
             side = "right" if c_val == 1 else "left"
             bbox = np.asarray(p["hand_bbox"], dtype=np.float32)
             box_size = float((rescale_factor * (bbox[2:4] - bbox[0:2])).max())
@@ -313,6 +345,7 @@ def _process_clip(in_path: str, out_path: str) -> None:
             out[f"{side}_box_size"][t] = box_size
             out[f"{side}_bbox"][t] = bbox
             out[f"{side}_conf"][t] = conf_val
+            out[f"{side}_visual"][t] = _vit["feat"][i]
 
     np.savez_compressed(out_path, **out)
 
@@ -379,6 +412,10 @@ class WiLoRExtractor(PoseExtractor):
 
         self._proc: subprocess.Popen[str] | None = None
         self.last_conf_by_side: dict[str, np.ndarray] | None = None
+        # (T, 1280) pooled ViT features per side, zeros where the hand was not detected.
+        self.last_visual_by_side: dict[str, np.ndarray] | None = None
+        # (T, 3) camera-frame wrists in StableHand's proposal convention (NaN if undetected).
+        self.last_upstream_wrist_by_side: dict[str, np.ndarray] | None = None
         atexit.register(self.close)
 
     def _worker_env(self) -> dict[str, str]:
@@ -503,4 +540,8 @@ class WiLoRExtractor(PoseExtractor):
             timestamps=clip.annotations.timestamps,
         )
         self.last_conf_by_side = confs
+        self.last_upstream_wrist_by_side = wilor_wrist_upstream(raw, K, W, H)
+        self.last_visual_by_side = {
+            side: raw[f"{side}_visual"] * ann.hands[side].valid[:, None] for side in HAND_SIDES
+        }
         return ann
