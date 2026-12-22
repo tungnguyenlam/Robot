@@ -1,0 +1,68 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "a00c0367-4ed0-4e47-962c-62b4121ae0d2",
+    "video_path": "v2/full_scale/a00c0367-4ed0-4e47-962c-62b4121ae0d2.mp4",
+    "fps": 30.0,
+    "num_frames": 55813,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 1860.4333333333334,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Carpenter",
+      "scenarios": [
+        "Carpenter"
+      ],
+      "device": "GoPro Hero 4",
+      "source": "unict",
+      "split_fho": "val",
+      "size_mb": 168,
+      "num_actions": 982,
+      "num_narrations": 836,
+      "num_fho": 146,
+      "num_contact_frames": 100
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

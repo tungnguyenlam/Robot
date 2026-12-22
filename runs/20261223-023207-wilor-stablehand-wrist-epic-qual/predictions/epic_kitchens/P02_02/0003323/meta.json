@@ -1,0 +1,59 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "epic_kitchens",
+    "sequence_id": "P02_02",
+    "video_path": "EPIC-KITCHENS/P02/videos/P02_02.MP4",
+    "fps": 59.9400599400599,
+    "num_frames": 12410,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 207.040167,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "participant": "P02",
+      "split": "train",
+      "num_actions": 89,
+      "codec": "h264",
+      "size_mb": 241,
+      "visor": "val"
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "seg_sparse",
+      "actions"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      960.0,
+      0.0,
+      960.0
+    ],
+    [
+      0.0,
+      960.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

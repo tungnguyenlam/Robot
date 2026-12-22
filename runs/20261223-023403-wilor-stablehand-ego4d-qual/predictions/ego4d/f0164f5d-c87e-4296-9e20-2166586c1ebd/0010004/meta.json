@@ -1,0 +1,67 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "f0164f5d-c87e-4296-9e20-2166586c1ebd",
+    "video_path": "v2/full_scale/f0164f5d-c87e-4296-9e20-2166586c1ebd.mp4",
+    "fps": 30.0,
+    "num_frames": 16804,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 560.1333333333333,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "jobs related to construction/renovation company\n(Director of work, tiler, plumber, Electrician, Handyman, etc)",
+      "scenarios": [
+        "jobs related to construction/renovation company\n(Director of work, tiler, plumber, Electrician, Handyman, etc)"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "unict",
+      "split_fho": "val",
+      "size_mb": 58,
+      "num_actions": 267,
+      "num_narrations": 193,
+      "num_fho": 74,
+      "num_contact_frames": 35
+    },
+    "modalities": [
+      "rgb",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

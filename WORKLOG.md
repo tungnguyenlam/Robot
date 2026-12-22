@@ -277,3 +277,15 @@
   1.91, recall 100%. Better than `wilor_stablehand` (59.3 / 13.7 / 55.0) except jitter (1.15). WiLoR alone is
   still best on MPJPE (47.9), partly because it is not scored on the 5.6% of hands it loses.
 - Now the `robot infer` and viewer default on HOI4D only. 74 tests pass.
+
+## 2026-12-23 - Month 2 rerun with fixed StableHand; failure modes rechecked
+- Reran every StableHand result in `MONTH2_REPORT.md` (HOI4D, perfect input, FoundationPose merge, EPIC, Ego4D) and
+  added `wilor_stablehand_wrist`. New runs: `runs/20261223-*`.
+- **Sweep script:** it dropped the new WiLoR inputs before StableHand, so a plain rerun would have been half-fixed. Now passes them.
+- **Why penetration rose (2.17 to 4.14 mm):** wrist depth. Old wrists were 18 mm too near (hands floated), fixed ones
+  are 29 mm too far. True hands put on those wrists give 1.45 and 4.08 mm.
+- **True hands also penetrate:** 2.66 mm overall, 5.47 in contact, so F1's "55x in contact" is mostly the metric.
+- **Failure modes:** F3 (depth) is the main one; F2 holds at half size; F4 holds, partly from our wrapper; F6 holds.
+  F1 mostly falls for WiLoR. F5's drift is real, but missing camera poses are not shown to cause it.
+- **Candidate, not implemented:** shift StableHand's track by its median gap to our WiLoR wrist. Wrist mode: penetration
+  3.67 to 2.09 mm, MPJPE 50.7 to 48.4 mm on frames WiLoR saw (WiLoR 49.3), but Contact F1 0.714 to 0.695.

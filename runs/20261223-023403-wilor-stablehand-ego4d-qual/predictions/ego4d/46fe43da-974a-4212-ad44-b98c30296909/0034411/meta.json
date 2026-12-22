@@ -1,0 +1,68 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "46fe43da-974a-4212-ad44-b98c30296909",
+    "video_path": "v2/full_scale/46fe43da-974a-4212-ad44-b98c30296909.mp4",
+    "fps": 30.0,
+    "num_frames": 116291,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 3876.366666666667,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Grocery shopping indoors",
+      "scenarios": [
+        "Grocery shopping indoors"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "iiith",
+      "split_fho": "val",
+      "size_mb": 192,
+      "num_actions": 74,
+      "num_narrations": 0,
+      "num_fho": 74,
+      "num_contact_frames": 35
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

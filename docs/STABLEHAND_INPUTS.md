@@ -58,7 +58,9 @@ wrist position, smoothness and coverage of lost frames (those are about 104 mm o
 
 ## Still open
 
-- Penetration into the object rose from 2.17 to 4.14 mm with the fixes (WiLoR: 3.26). Cause not investigated.
+- Penetration rose from 2.17 to 4.14 mm because wrists went from 18 mm too near to 29 mm too far: on HOI4D the
+  model undoes only part of the depth offset in cause 2. See `MONTH2_REPORT.md` §3.2b.
+- With perfect input the finger correction hurts PA (14.2 to 19.5 mm), probably because it is added twice.
 - Hand shape on HOI4D stays worse than WiLoR (14 vs 9 mm). Raising trust in the input did not help.
 - `dit_hot3d` was not checked for the finger mismatch (no HOT3D ground truth here); on HOI4D it is far
   worse than `dit_arctic` either way.

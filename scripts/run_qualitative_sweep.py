@@ -14,7 +14,9 @@ For each split, this script:
    - ``runs/<timestamp>-wilor-stablehand-epic-qual/predictions/``
    - ``runs/<timestamp>-wilor-ego4d-qual/predictions/``
    - ``runs/<timestamp>-wilor-stablehand-ego4d-qual/predictions/``
-   so the web viewer automatically discovers and overlays all 4 runs.
+   - ``runs/<timestamp>-wilor-stablehand-wrist-{epic,ego4d}-qual/predictions/`` (WiLoR's hand on
+     StableHand's wrist, from the same StableHand output)
+   so the web viewer automatically discovers and overlays all runs.
 4. Computes in-the-wild proxy diagnostics (temporal jitter, detection rate, Ego4D FHO 2D box
    alignment, EPIC VISOR hand-mask alignment) and writes ``metrics.json`` + ``report.md`` per run.
 5. Renders 2x2 dark-theme visual comparison PNGs:
@@ -25,6 +27,7 @@ For each split, this script:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import time
@@ -52,7 +55,7 @@ from robot.data.schema import (
 from robot.eval.metrics import compute_temporal_metrics
 from robot.eval.runner import load_eval_split
 from robot.extractors.base import PoseExtractor
-from robot.extractors.stablehand import StableHandExtractor
+from robot.extractors.stablehand import StableHandExtractor, keep_proposal_hands
 from robot.extractors.wilor import WiLoRExtractor
 from robot.utils.run import create_run_dir
 
@@ -68,10 +71,15 @@ class _CachedProposalExtractor(PoseExtractor):
     def __init__(self) -> None:
         self._ann: Annotations | None = None
         self.last_conf_by_side: dict[str, np.ndarray] | None = None
+        self.last_visual_by_side: dict[str, np.ndarray] | None = None
+        self.last_upstream_wrist_by_side: dict[str, np.ndarray] | None = None
 
-    def set_cached(self, ann: Annotations, confs: dict[str, np.ndarray] | None) -> None:
+    def set_cached(self, ann: Annotations, source: WiLoRExtractor) -> None:
+        """Cache ``ann`` with every side output StableHand reads from ``source``."""
         self._ann = ann
-        self.last_conf_by_side = confs
+        self.last_conf_by_side = source.last_conf_by_side
+        self.last_visual_by_side = source.last_visual_by_side
+        self.last_upstream_wrist_by_side = source.last_upstream_wrist_by_side
 
     def extract(self, clip: Clip) -> Annotations:
         assert self._ann is not None, "Cached WiLoR proposals must be set before StableHand.extract()"
@@ -995,12 +1003,14 @@ def run_epic_qual(
     }
     run_w = create_run_dir("wilor-epic-qual", cfg_w)
     run_s = create_run_dir("wilor-stablehand-epic-qual", cfg_s)
+    run_h = create_run_dir("wilor-stablehand-wrist-epic-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
 
     loader = EgoLoader(modalities=["rgb", "seg_sparse"])
     adapter = loader.adapter("epic_kitchens")
 
     per_clip_w: list[dict[str, Any]] = []
     per_clip_s: list[dict[str, Any]] = []
+    per_clip_h: list[dict[str, Any]] = []
     vis_candidates: list[_VisualCandidate] = []
 
     print(f"\n=== Running epic_qual ({len(seq_entries)} sequences, W={window_len}, stride={stride}) ===")
@@ -1020,8 +1030,9 @@ def run_epic_qual(
             clip.K = default_intrinsics(W, H)
 
         wilor_ann = wilor_ext.extract(clip)
-        cached_prop.set_cached(wilor_ann, wilor_ext.last_conf_by_side)
+        cached_prop.set_cached(wilor_ann, wilor_ext)
         sh_ann = sh_ext.extract(clip)
+        wrist_ann = keep_proposal_hands(copy.deepcopy(sh_ann), wilor_ann.hands, clip.K)
 
         # Save predictions (no RGB JPEGs to keep disk footprint light; viewer streams video directly)
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wilor_ann).save(
@@ -1030,13 +1041,18 @@ def run_epic_qual(
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=sh_ann).save(
             _prediction_clip_dir(run_s / "predictions", dataset, sid, first_frame)
         )
+        Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wrist_ann).save(
+            _prediction_clip_dir(run_h / "predictions", dataset, sid, first_frame)
+        )
 
         mw = compute_detection_and_jitter(wilor_ann, clip.annotations)
         ms = compute_detection_and_jitter(sh_ann, clip.annotations)
+        mh = compute_detection_and_jitter(wrist_ann, clip.annotations)
         vw, per_t_w = compute_epic_visor_metrics(wilor_ann, pm, H, W)
         vs, per_t_s = compute_epic_visor_metrics(sh_ann, pm, H, W)
         mw.update(vw)
         ms.update(vs)
+        mh.update(compute_epic_visor_metrics(wrist_ann, pm, H, W)[0])
 
         base_entry = {
             "dataset": dataset,
@@ -1049,6 +1065,7 @@ def run_epic_qual(
         }
         per_clip_w.append({**base_entry, "metrics": mw})
         per_clip_s.append({**base_entry, "metrics": ms})
+        per_clip_h.append({**base_entry, "metrics": mh})
 
         # Collect visual comparison candidates on VISOR manual frames (or dense frames if needed)
         for t, fw in per_t_w.items():
@@ -1140,6 +1157,9 @@ def run_epic_qual(
     m_s, r_s = write_qual_run_outputs(
         run_s, extractor_name="wilor_stablehand", split_name="epic_qual", dataset=dataset, per_clip=per_clip_s
     )
+    write_qual_run_outputs(
+        run_h, extractor_name="wilor_stablehand_wrist", split_name="epic_qual", dataset=dataset, per_clip=per_clip_h
+    )
     png_path = run_s / "epic_qual_comparison.png"
     render_epic_comparison(vis_candidates, png_path)
     print(f"  Saved EPIC comparison PNG -> {png_path}")
@@ -1179,12 +1199,14 @@ def run_ego4d_qual(
     }
     run_w = create_run_dir("wilor-ego4d-qual", cfg_w)
     run_s = create_run_dir("wilor-stablehand-ego4d-qual", cfg_s)
+    run_h = create_run_dir("wilor-stablehand-wrist-ego4d-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
 
     loader = EgoLoader(modalities=["rgb"])
     adapter = loader.adapter("ego4d")
 
     per_clip_w: list[dict[str, Any]] = []
     per_clip_s: list[dict[str, Any]] = []
+    per_clip_h: list[dict[str, Any]] = []
     vis_candidates: list[_VisualCandidate] = []
 
     print(f"\n=== Running ego4d_qual ({len(seq_entries)} sequences, W={window_len}, stride={stride}) ===")
@@ -1207,8 +1229,9 @@ def run_ego4d_qual(
             clip.K = default_intrinsics(W, H)
 
         wilor_ann = wilor_ext.extract(clip)
-        cached_prop.set_cached(wilor_ann, wilor_ext.last_conf_by_side)
+        cached_prop.set_cached(wilor_ann, wilor_ext)
         sh_ann = sh_ext.extract(clip)
+        wrist_ann = keep_proposal_hands(copy.deepcopy(sh_ann), wilor_ann.hands, clip.K)
 
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wilor_ann).save(
             _prediction_clip_dir(run_w / "predictions", dataset, sid, first_frame)
@@ -1216,13 +1239,18 @@ def run_ego4d_qual(
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=sh_ann).save(
             _prediction_clip_dir(run_s / "predictions", dataset, sid, first_frame)
         )
+        Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wrist_ann).save(
+            _prediction_clip_dir(run_h / "predictions", dataset, sid, first_frame)
+        )
 
         mw = compute_detection_and_jitter(wilor_ann, clip.annotations)
         ms = compute_detection_and_jitter(sh_ann, clip.annotations)
+        mh = compute_detection_and_jitter(wrist_ann, clip.annotations)
         fw, per_t_w = compute_ego4d_fho_metrics(wilor_ann, clip.annotations)
         fs, per_t_s = compute_ego4d_fho_metrics(sh_ann, clip.annotations)
         mw.update(fw)
         ms.update(fs)
+        mh.update(compute_ego4d_fho_metrics(wrist_ann, clip.annotations)[0])
 
         base_entry = {
             "dataset": dataset,
@@ -1235,6 +1263,7 @@ def run_ego4d_qual(
         }
         per_clip_w.append({**base_entry, "metrics": mw})
         per_clip_s.append({**base_entry, "metrics": ms})
+        per_clip_h.append({**base_entry, "metrics": mh})
 
         # Collect visual comparison candidates on FHO contact/PNR keyframes (or any boxed keyframe)
         for t, w_info in per_t_w.items():
@@ -1325,6 +1354,9 @@ def run_ego4d_qual(
     )
     m_s, r_s = write_qual_run_outputs(
         run_s, extractor_name="wilor_stablehand", split_name="ego4d_qual", dataset=dataset, per_clip=per_clip_s
+    )
+    write_qual_run_outputs(
+        run_h, extractor_name="wilor_stablehand_wrist", split_name="ego4d_qual", dataset=dataset, per_clip=per_clip_h
     )
     png_path = run_s / "ego4d_qual_comparison.png"
     render_ego4d_comparison(vis_candidates, png_path)

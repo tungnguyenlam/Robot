@@ -1,0 +1,68 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "030c7542-09a7-42a1-a406-05ad4f397341",
+    "video_path": "v2/full_scale/030c7542-09a7-42a1-a406-05ad4f397341.mp4",
+    "fps": 30.0,
+    "num_frames": 3697,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 123.23333333333333,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Farmer",
+      "scenarios": [
+        "Farmer"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "iiith",
+      "split_fho": "val",
+      "size_mb": 53,
+      "num_actions": 104,
+      "num_narrations": 68,
+      "num_fho": 36,
+      "num_contact_frames": 18
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

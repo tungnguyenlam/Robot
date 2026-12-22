@@ -1,0 +1,68 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "52b99e0c-0f75-43fd-abbb-84ae2389c9c4",
+    "video_path": "v2/full_scale/52b99e0c-0f75-43fd-abbb-84ae2389c9c4.mp4",
+    "fps": 30.0,
+    "num_frames": 3865,
+    "width": 1440,
+    "height": 1080,
+    "duration_s": 128.83333333333334,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Cleaning / laundry",
+      "scenarios": [
+        "Cleaning / laundry"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "unict",
+      "split_fho": "val",
+      "size_mb": 22,
+      "num_actions": 99,
+      "num_narrations": 87,
+      "num_fho": 12,
+      "num_contact_frames": 9
+    },
+    "modalities": [
+      "rgb",
+      "audio",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      720.0,
+      0.0,
+      720.0
+    ],
+    [
+      0.0,
+      720.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}
