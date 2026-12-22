@@ -876,6 +876,7 @@ class StableHandExtractor(PoseExtractor):
         camera_mode: Literal["oracle", "vggt_cache", "identity"] = "oracle",
         proposal_mode: Literal["annotations", "wilor_cache", "extractor"] = "annotations",
         proposal_extractor: PoseExtractor | str | None = None,
+        proposal_kwargs: dict[str, Any] | None = None,
         wilor_dir: str | Path | None = None,
         visual_feat_dir: str | Path | None = None,
         scene_feat_dir: str | Path | None = None,
@@ -884,7 +885,7 @@ class StableHandExtractor(PoseExtractor):
         vggt_dir: str | Path | None = None,
         gravity_down: str | tuple[float, float, float] = "ego",
         hand_source: Literal["stablehand", "proposal"] = "stablehand",
-        anchor_to_proposal: bool = False,
+        anchor_to_proposal: bool | None = None,
         keep_unobserved_hands: bool = False,
         t_start_mode: Literal["min_all", "min_detected"] = "min_all",
         timeout_s: float = 300.0,
@@ -898,6 +899,7 @@ class StableHandExtractor(PoseExtractor):
         self.camera_mode = camera_mode
         self.proposal_mode = proposal_mode
         self.proposal_extractor = proposal_extractor
+        self.proposal_kwargs = dict(proposal_kwargs or {})  # used when it is given by name
         self._resolved_proposal_extractor: PoseExtractor | None = (
             proposal_extractor if isinstance(proposal_extractor, PoseExtractor) else None
         )
@@ -912,7 +914,9 @@ class StableHandExtractor(PoseExtractor):
             raise ValueError(f"Unknown hand_source: {hand_source!r}")
         self.hand_source = hand_source
         # Undo StableHand's constant position bias using the proposal's own (metric) wrists.
-        self.anchor_to_proposal = bool(anchor_to_proposal)
+        # None: only where it is needed, for off-axis corrected hands placed on StableHand's wrist
+        # (its wrists compensate for the uncorrected orientation).
+        self.anchor_to_proposal = anchor_to_proposal
         self.keep_unobserved_hands = keep_unobserved_hands
         self.t_start_mode = t_start_mode
         self.timeout_s = float(timeout_s)
@@ -977,7 +981,7 @@ class StableHandExtractor(PoseExtractor):
 
     def _resolve_proposals(self, clip: Clip) -> tuple[dict[str, HandTrack], dict[str, np.ndarray] | None]:
         T = clip.annotations.num_frames
-        self._metric_wrists: dict[str, np.ndarray] | None = None
+        self._own_hands: dict[str, HandTrack] | None = None  # the proposal's final, metric hands
         if self.proposal_mode == "annotations":
             return clip.annotations.hands, None
         if self.proposal_mode == "extractor":
@@ -993,14 +997,16 @@ class StableHandExtractor(PoseExtractor):
                             f"Unknown proposal_extractor {self.proposal_extractor!r}; "
                             f"registered: {sorted(EXTRACTORS)}"
                         )
-                    self._resolved_proposal_extractor = EXTRACTORS[self.proposal_extractor]()
+                    self._resolved_proposal_extractor = EXTRACTORS[self.proposal_extractor](**self.proposal_kwargs)
                 else:
                     self._resolved_proposal_extractor = self.proposal_extractor
             init_ann = self._resolved_proposal_extractor.extract(clip)
             conf_in = getattr(self._resolved_proposal_extractor, "last_conf_by_side", None)
             wrists = getattr(self._resolved_proposal_extractor, "last_upstream_wrist_by_side", None)
-            self._metric_wrists = {s: h.joints_3d[:, 0] for s, h in init_ann.hands.items()}
-            hands = init_ann.hands if wrists is None else move_wrists(init_ann.hands, wrists)
+            self._own_hands = init_ann.hands
+            hands = getattr(self._resolved_proposal_extractor, "last_uncorrected_hands", None) or init_ann.hands
+            if wrists is not None:
+                hands = move_wrists(hands, wrists)
             return hands, conf_in
         if self.proposal_mode == "wilor_cache":
             if self.wilor_dir is None:
@@ -1056,7 +1062,7 @@ class StableHandExtractor(PoseExtractor):
         T_canon_cam, cam_feats = camera_poses_to_canonical(T_world_cam, R_cfw, c0)
 
         hands_in, conf_in = self._resolve_proposals(clip)
-        own_wrists = self._metric_wrists or {s: h.joints_3d[:, 0] for s, h in hands_in.items()}
+        own_hands = self._own_hands or hands_in
         proposal_world, proposal_cam, proposal_conf, betas = proposals_cam_to_stablehand(
             hands_in,
             T_canon_cam,
@@ -1133,10 +1139,13 @@ class StableHandExtractor(PoseExtractor):
             joints_canon_by_side=joints_canon_by_side,
             valid_by_side=valid_by_side,
         )
-        if self.anchor_to_proposal:
-            refined = anchor_to_wrists(refined, own_wrists, clip.K)
+        anchor = self.anchor_to_proposal
+        if anchor is None:
+            anchor = self.hand_source == "proposal" and getattr(self._resolved_proposal_extractor, "off_axis", False)
+        if anchor:
+            refined = anchor_to_wrists(refined, {s: h.joints_3d[:, 0] for s, h in own_hands.items()}, clip.K)
         if self.hand_source == "proposal":
-            return keep_proposal_hands(refined, hands_in, clip.K)
+            return keep_proposal_hands(refined, own_hands, clip.K)
         return refined
 
 

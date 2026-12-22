@@ -1,0 +1,282 @@
+{
+  "extractor": "wilor_stablehand_wrist",
+  "split": "epic_qual",
+  "split_kind": "qualitative",
+  "dataset": "epic_kitchens",
+  "num_clips": 8,
+  "total_frames": 512,
+  "overall": {
+    "detected_bimanual_rate": 1.0,
+    "detected_frame_rate": 1.0,
+    "detected_hand_slot_rate": 1.0,
+    "detected_left_rate": 1.0,
+    "detected_right_rate": 1.0,
+    "jitter_mps2": 16.713792696125466,
+    "visor_gt_hand_masks": 739.0,
+    "visor_hand_recall": 1.0,
+    "visor_joints_in_mask": 0.5493862625681553,
+    "visor_manual_gt_hand_masks": 51.0,
+    "visor_manual_hand_recall": 1.0,
+    "visor_manual_joints_in_mask": 0.5327045969903113,
+    "visor_hand_recall_micro": 1.0,
+    "visor_manual_hand_recall_micro": 1.0
+  },
+  "per_clip": [
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P01_107",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 2871,
+      "frame_range": [
+        2807,
+        2933
+      ],
+      "tags": {
+        "sequence_id": "P01_107",
+        "participant": "P01",
+        "visor_split": "val",
+        "has_imu": 1,
+        "num_actions": 62
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 7.610121351484766,
+        "visor_gt_hand_masks": 73.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.6829745596868885,
+        "visor_manual_gt_hand_masks": 7.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.7687074829931972
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P02_09",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 107040,
+      "frame_range": [
+        106976,
+        107102
+      ],
+      "tags": {
+        "sequence_id": "P02_09",
+        "participant": "P02",
+        "visor_split": "val",
+        "has_imu": 0,
+        "num_actions": 573
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 17.240741530392228,
+        "visor_gt_hand_masks": 95.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.6726817042606514,
+        "visor_manual_gt_hand_masks": 11.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.6103896103896104
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P02_02",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 3387,
+      "frame_range": [
+        3323,
+        3449
+      ],
+      "tags": {
+        "sequence_id": "P02_02",
+        "participant": "P02",
+        "visor_split": "val",
+        "has_imu": 0,
+        "num_actions": 89
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 41.47685369616997,
+        "visor_gt_hand_masks": 86.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.0,
+        "visor_manual_gt_hand_masks": 6.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.0
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P03_10",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 1742,
+      "frame_range": [
+        1678,
+        1804
+      ],
+      "tags": {
+        "sequence_id": "P03_10",
+        "participant": "P03",
+        "visor_split": "val",
+        "has_imu": 1,
+        "num_actions": 41
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 18.589028241434402,
+        "visor_gt_hand_masks": 120.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.6373015873015874,
+        "visor_manual_gt_hand_masks": 5.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.6952380952380952
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P03_120",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 19974,
+      "frame_range": [
+        19910,
+        20036
+      ],
+      "tags": {
+        "sequence_id": "P03_120",
+        "participant": "P03",
+        "visor_split": "val",
+        "has_imu": 1,
+        "num_actions": 256
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 15.333885169455051,
+        "visor_gt_hand_masks": 102.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.6251167133520075,
+        "visor_manual_gt_hand_masks": 9.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.5555555555555556
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P04_13",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 572,
+      "frame_range": [
+        508,
+        634
+      ],
+      "tags": {
+        "sequence_id": "P04_13",
+        "participant": "P04",
+        "visor_split": "val",
+        "has_imu": 1,
+        "num_actions": 41
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 9.822639126900281,
+        "visor_gt_hand_masks": 96.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.6696428571428571,
+        "visor_manual_gt_hand_masks": 3.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.7936507936507936
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P04_06",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 15055,
+      "frame_range": [
+        14991,
+        15117
+      ],
+      "tags": {
+        "sequence_id": "P04_06",
+        "participant": "P04",
+        "visor_split": "val",
+        "has_imu": 1,
+        "num_actions": 117
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 17.002615203022167,
+        "visor_gt_hand_masks": 56.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.3197278911564626,
+        "visor_manual_gt_hand_masks": 5.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.07619047619047618
+      }
+    },
+    {
+      "dataset": "epic_kitchens",
+      "sequence_id": "P05_01",
+      "num_frames": 64,
+      "stride": 2,
+      "anchor_frame": 21380,
+      "frame_range": [
+        21316,
+        21442
+      ],
+      "tags": {
+        "sequence_id": "P05_01",
+        "participant": "P05",
+        "visor_split": "train",
+        "has_imu": 1,
+        "num_actions": 49
+      },
+      "metrics": {
+        "detected_frame_rate": 1.0,
+        "detected_hand_slot_rate": 1.0,
+        "detected_left_rate": 1.0,
+        "detected_right_rate": 1.0,
+        "detected_bimanual_rate": 1.0,
+        "jitter_mps2": 6.634457250144847,
+        "visor_gt_hand_masks": 111.0,
+        "visor_hand_recall": 1.0,
+        "visor_joints_in_mask": 0.7876447876447876,
+        "visor_manual_gt_hand_masks": 5.0,
+        "visor_manual_hand_recall": 1.0,
+        "visor_manual_joints_in_mask": 0.7619047619047618
+      }
+    }
+  ]
+}

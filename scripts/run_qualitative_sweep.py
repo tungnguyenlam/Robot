@@ -55,7 +55,7 @@ from robot.data.schema import (
 from robot.eval.metrics import compute_temporal_metrics
 from robot.eval.runner import load_eval_split
 from robot.extractors.base import PoseExtractor
-from robot.extractors.stablehand import StableHandExtractor, keep_proposal_hands
+from robot.extractors.stablehand import StableHandExtractor, anchor_to_wrists, keep_proposal_hands
 from robot.extractors.wilor import WiLoRExtractor
 from robot.utils.run import create_run_dir
 
@@ -73,6 +73,7 @@ class _CachedProposalExtractor(PoseExtractor):
         self.last_conf_by_side: dict[str, np.ndarray] | None = None
         self.last_visual_by_side: dict[str, np.ndarray] | None = None
         self.last_upstream_wrist_by_side: dict[str, np.ndarray] | None = None
+        self.last_uncorrected_hands: dict[str, Any] | None = None
 
     def set_cached(self, ann: Annotations, source: WiLoRExtractor) -> None:
         """Cache ``ann`` with every side output StableHand reads from ``source``."""
@@ -80,10 +81,19 @@ class _CachedProposalExtractor(PoseExtractor):
         self.last_conf_by_side = source.last_conf_by_side
         self.last_visual_by_side = source.last_visual_by_side
         self.last_upstream_wrist_by_side = source.last_upstream_wrist_by_side
+        self.last_uncorrected_hands = source.last_uncorrected_hands
 
     def extract(self, clip: Clip) -> Annotations:
         assert self._ann is not None, "Cached WiLoR proposals must be set before StableHand.extract()"
         return self._ann
+
+
+def _wrist_mode(sh_ann: Annotations, wilor_ann: Annotations, K: np.ndarray, *, anchor: bool) -> Annotations:
+    """``wilor_stablehand_wrist`` from results already computed."""
+    out = copy.deepcopy(sh_ann)
+    if anchor:
+        out = anchor_to_wrists(out, {s: h.joints_3d[:, 0] for s, h in wilor_ann.hands.items()}, K)
+    return keep_proposal_hands(out, wilor_ann.hands, K)
 
 
 def _safe_mean(vals: list[float] | np.ndarray) -> float:
@@ -992,18 +1002,20 @@ def run_epic_qual(
     if max_sequences is not None:
         seq_entries = seq_entries[:max_sequences]
 
-    cfg_w = {"split": "epic_qual", "extractor": "wilor", "window_len": window_len, "stride": stride}
+    tag = "-off-axis" if wilor_ext.off_axis else ""
+    cfg_w = {"split": "epic_qual", "extractor": "wilor", "off_axis": wilor_ext.off_axis, "window_len": window_len, "stride": stride}
     cfg_s = {
         "split": "epic_qual",
         "extractor": "wilor_stablehand",
         "checkpoint": "arctic",
         "camera_mode": "identity",
+        "off_axis": wilor_ext.off_axis,
         "window_len": window_len,
         "stride": stride,
     }
-    run_w = create_run_dir("wilor-epic-qual", cfg_w)
-    run_s = create_run_dir("wilor-stablehand-epic-qual", cfg_s)
-    run_h = create_run_dir("wilor-stablehand-wrist-epic-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
+    run_w = create_run_dir(f"wilor{tag}-epic-qual", cfg_w)
+    run_s = create_run_dir(f"wilor-stablehand{tag}-epic-qual", cfg_s)
+    run_h = create_run_dir(f"wilor-stablehand-wrist{tag}-epic-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
 
     loader = EgoLoader(modalities=["rgb", "seg_sparse"])
     adapter = loader.adapter("epic_kitchens")
@@ -1032,7 +1044,7 @@ def run_epic_qual(
         wilor_ann = wilor_ext.extract(clip)
         cached_prop.set_cached(wilor_ann, wilor_ext)
         sh_ann = sh_ext.extract(clip)
-        wrist_ann = keep_proposal_hands(copy.deepcopy(sh_ann), wilor_ann.hands, clip.K)
+        wrist_ann = _wrist_mode(sh_ann, wilor_ann, clip.K, anchor=wilor_ext.off_axis)
 
         # Save predictions (no RGB JPEGs to keep disk footprint light; viewer streams video directly)
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wilor_ann).save(
@@ -1188,18 +1200,20 @@ def run_ego4d_qual(
     if max_sequences is not None:
         seq_entries = seq_entries[:max_sequences]
 
-    cfg_w = {"split": "ego4d_qual", "extractor": "wilor", "window_len": window_len, "stride": stride}
+    tag = "-off-axis" if wilor_ext.off_axis else ""
+    cfg_w = {"split": "ego4d_qual", "extractor": "wilor", "off_axis": wilor_ext.off_axis, "window_len": window_len, "stride": stride}
     cfg_s = {
         "split": "ego4d_qual",
         "extractor": "wilor_stablehand",
         "checkpoint": "arctic",
         "camera_mode": "identity",
+        "off_axis": wilor_ext.off_axis,
         "window_len": window_len,
         "stride": stride,
     }
-    run_w = create_run_dir("wilor-ego4d-qual", cfg_w)
-    run_s = create_run_dir("wilor-stablehand-ego4d-qual", cfg_s)
-    run_h = create_run_dir("wilor-stablehand-wrist-ego4d-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
+    run_w = create_run_dir(f"wilor{tag}-ego4d-qual", cfg_w)
+    run_s = create_run_dir(f"wilor-stablehand{tag}-ego4d-qual", cfg_s)
+    run_h = create_run_dir(f"wilor-stablehand-wrist{tag}-ego4d-qual", {**cfg_s, "extractor": "wilor_stablehand_wrist"})
 
     loader = EgoLoader(modalities=["rgb"])
     adapter = loader.adapter("ego4d")
@@ -1231,7 +1245,7 @@ def run_ego4d_qual(
         wilor_ann = wilor_ext.extract(clip)
         cached_prop.set_cached(wilor_ann, wilor_ext)
         sh_ann = sh_ext.extract(clip)
-        wrist_ann = keep_proposal_hands(copy.deepcopy(sh_ann), wilor_ann.hands, clip.K)
+        wrist_ann = _wrist_mode(sh_ann, wilor_ann, clip.K, anchor=wilor_ext.off_axis)
 
         Clip(meta=clip.meta, frames=None, K=clip.K, annotations=wilor_ann).save(
             _prediction_clip_dir(run_w / "predictions", dataset, sid, first_frame)
@@ -1381,6 +1395,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--ego4d-stride", type=int, default=1)
     p.add_argument("--max-sequences", type=int, default=None)
     p.add_argument("--device", default="auto", help="'auto' (cuda:0 if >=3 GiB free else cpu), 'cuda:0', or 'cpu'.")
+    p.add_argument("--off-axis", action="store_true", help="correct WiLoR for hands away from the image centre")
     args = p.parse_args(argv)
 
     device = args.device
@@ -1405,7 +1420,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Using device={device} (wilor_dtype={wilor_dtype})")
 
     t_start = time.perf_counter()
-    wilor_ext = WiLoRExtractor(device=device, dtype=wilor_dtype, persistent=True)
+    wilor_ext = WiLoRExtractor(device=device, dtype=wilor_dtype, persistent=True, off_axis=args.off_axis)
     cached_prop = _CachedProposalExtractor()
     sh_ext = StableHandExtractor(
         checkpoint="arctic",

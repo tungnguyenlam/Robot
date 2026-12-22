@@ -118,6 +118,7 @@ def cmd_infer(args: argparse.Namespace) -> None:
         n_steps=args.n_steps,
         t_start_mode=args.t_start_mode,
         anchor_wrist=args.anchor_wrist,
+        off_axis=args.off_axis,
         run_name=args.run_name,
     )
 
@@ -183,6 +184,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--t-start-mode", default="min_all", choices=["min_all", "min_detected"])
     s.add_argument("--anchor-wrist", action="store_true",
                    help="shift StableHand's wrist path to WiLoR's median position (removes its constant offset)")
+    s.add_argument("--off-axis", action="store_true",
+                   help="correct WiLoR's orientation and depth for hands away from the image centre "
+                        "(turns on --anchor-wrist for wilor_stablehand_wrist)")
     s.add_argument("--run-name", default=None, help="optional run directory suffix")
     s.set_defaults(fn=cmd_infer)
 

@@ -297,3 +297,24 @@
   penetration 3.67 to 2.14 mm, but Contact F1 0.714 to 0.695. Plain mode: MPJPE 59.3 to 59.2, penetration 4.14 to 2.21, F1 0.675 to 0.659.
 - **In the wild, wrist mode:** joints in mask 44.9 to 54.2% (EPIC), in box 62.2 to 66.3% (Ego4D). WiLoR still leads (60.6, 78.8).
 - Rejected: shifting depth only (MPJPE 56.1 mm, EPIC 42.0%). So part of the EPIC/Ego4D drift is a constant offset.
+
+## 2026-12-23 - Contact test: how much of WiLoR's wrist error can contact remove?
+- `scripts/contact_wrist_test.py` moves WiLoR's hand using the true object and true contact labels (`hoi4d_val`, 45 clips).
+- **Wrist error per clip, 54.2 mm:** knowing only "this hand touches" gives 51.6, knowing which parts touch gives 45.9.
+  With `off_axis` (next entry), 49.2 becomes 46.1 and 38.3.
+- **Rules in:** the Month 3 graph should predict contact per hand part. **Rules out:** one yes/no per hand (gain could be
+  chance), and penalising overlap without contact labels (no gain).
+- **Setup changed after the first pass:** touch tolerance went from 3 to 10 mm (WiLoR's hand-shape error), because one shift per
+  clip got worse with 3 mm. "Parts" gives 45.2 / 43.9 / 45.9 mm in contact frames at 3 / 10 / 20 mm, so it barely matters.
+- These are upper limits; predicted contact and objects will do worse. Details: `docs/MONTH2_REPORT.md` §7.
+
+## 2026-12-23 - Option: correct WiLoR for hands away from the image centre
+- `off_axis` / `robot infer --off-axis` turns each hand by its camera ray and corrects its depth. No ground truth. Off by default.
+- **WiLoR:** MPJPE 47.9 to 44.0, wrist 54.2 to 49.2 mm, Contact F1 0.733 to 0.729, penetration 3.27 to 3.84 mm;
+  EPIC in mask 60.6 to 64.2%, Ego4D in box 78.8 to 81.1% (`runs/20261223-04*-wilor-off-axis-*`).
+- **Wrist mode** (anchoring turns on by itself): MPJPE 53.6 to 48.3, F1 0.714 to 0.722. Plain StableHand is unchanged:
+  it was trained on uncorrected hands and gets worse with corrected ones.
+- **Mixed with FoundationPose:** F1 0.542 to 0.617 for WiLoR, but 0.584 to 0.527 for wrist mode.
+- **Why the orientation part alone hurt frames without contact:** two errors were cancelling. Those hands are 26 mm too near, and
+  the wrong tilt pushed the wrist about 20 mm back. An early orientation-only contact run gave 36.6 mm; 38.3 replaces it.
+- What is left is depth: 48 mm along the camera ray, 9 mm sideways (was 22). 77 tests pass. Details: `docs/WILOR_OFF_AXIS.md`.

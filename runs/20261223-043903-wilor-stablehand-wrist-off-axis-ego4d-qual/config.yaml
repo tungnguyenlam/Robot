@@ -1,0 +1,7 @@
+split: ego4d_qual
+extractor: wilor_stablehand_wrist
+checkpoint: arctic
+camera_mode: identity
+off_axis: true
+window_len: 64
+stride: 1

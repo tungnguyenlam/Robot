@@ -18,6 +18,9 @@ Coordinate & camera conventions verified against HOI4D ground truth:
   using the true pinhole intrinsics ``K`` (or :func:`default_intrinsics` when ``K`` is
   absent), setting the hand centroid depth ``Z_bar = 2 * f / (box_size * s)`` and
   aligning the 3D centroid projection to WiLoR's 2D keypoint centroid.
+- WiLoR sees a crop, so it predicts every hand as if it were at the image centre. The
+  ``off_axis`` option corrects orientation and depth for hands away from it
+  (:func:`off_axis_turn`); see docs/WILOR_OFF_AXIS.md.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from robot.data.geometry import default_intrinsics, project
 from robot.data.schema import Annotations, Clip, HAND_SIDES, HandTrack
@@ -69,6 +73,7 @@ def wilor_cam_to_pinhole_trans(
     kpts_3d_rel: np.ndarray,
     kpts_2d_wilor: np.ndarray,
     K: np.ndarray,
+    off_axis: bool = False,
 ) -> np.ndarray:
     """Convert WiLoR weak-perspective camera params into metric pinhole ``mano_trans (3,)``.
 
@@ -77,6 +82,10 @@ def wilor_cam_to_pinhole_trans(
     centroid). Setting ``mano_trans = [(u_bar - px)*Z_bar/fx - mu_x,
     (v_bar - py)*Z_bar/fy - mu_y, Z_bar - mu_z]`` aligns the pinhole projection of the
     hand centroid with WiLoR's 2D prediction while preserving metric depth.
+
+    ``off_axis`` corrects ``Z_bar`` for the stretching of a flat image: at an angle ``a`` from
+    the optical axis a hand looks ``1 / sqrt(cos a)`` larger (``1 / cos a`` radially, 1 across),
+    so the uncorrected depth is too small by that factor.
     """
     cam = np.asarray(pred_cam, dtype=np.float64).reshape(3)
     k3d = np.asarray(kpts_3d_rel, dtype=np.float64).reshape(-1, 3)
@@ -94,10 +103,26 @@ def wilor_cam_to_pinhole_trans(
     mu = k3d.mean(axis=0)
     u_bar, v_bar = k2d.mean(axis=0)
 
+    if off_axis:
+        z_bar *= np.sqrt(np.linalg.norm([(u_bar - px) / fx, (v_bar - py) / fy, 1.0]))
+
     tx = (u_bar - px) * z_bar / fx - mu[0]
     ty = (v_bar - py) * z_bar / fy - mu[1]
     tz = z_bar - mu[2]
     return np.array([tx, ty, tz], dtype=np.float64)
+
+
+def off_axis_turn(kpts_2d: np.ndarray, K: np.ndarray) -> Rotation:
+    """Rotation from the optical axis to the camera ray through the hand's 2D centroid.
+
+    WiLoR's crop looks the same as a camera aimed straight at the hand, so its orientation is
+    relative to that ray. Applying this turn expresses it in the real camera's axes.
+    """
+    u_bar, v_bar = np.asarray(kpts_2d, dtype=np.float64).reshape(-1, 2).mean(axis=0)
+    ray = np.array([(u_bar - K[0, 2]) / K[0, 0], (v_bar - K[1, 2]) / K[1, 1], 1.0])
+    axis = np.array([-ray[1], ray[0], 0.0])  # optical axis x ray; its length is tan(angle)
+    tan = np.linalg.norm(axis)
+    return Rotation.from_rotvec(axis * (np.arctan(tan) / tan if tan > 1e-9 else 1.0))
 
 
 def wilor_wrist_upstream(
@@ -128,6 +153,7 @@ def pack_wilor_arrays_to_annotations(
     K: np.ndarray,
     frame_indices: np.ndarray,
     timestamps: np.ndarray,
+    off_axis: bool = False,
 ) -> tuple[Annotations, dict[str, np.ndarray]]:
     """Pack raw per-side WiLoR worker arrays into ``egoformat-v1.1`` :class:`Annotations`.
 
@@ -142,6 +168,8 @@ def pack_wilor_arrays_to_annotations(
     - ``{side}_box_size``: ``(T,)`` float32 crop side length (pixels)
     - ``{side}_bbox``: ``(T, 4)`` float32 ``xyxy`` hand box (pixels)
     - ``{side}_conf``: ``(T,)`` float32 detector confidence
+
+    ``off_axis`` corrects orientation and depth of hands away from the image centre.
     """
     T = len(frame_indices)
     K32 = np.asarray(K, dtype=np.float32)
@@ -197,17 +225,24 @@ def pack_wilor_arrays_to_annotations(
                 confs[side][t] = 0.0
                 continue
 
+            rel, orient = k3d_rel[t], go[t]
+            if off_axis:  # MANO rotates about its wrist joint
+                turn = off_axis_turn(k2d_wilor[t], K32)
+                rel = turn.apply(rel - rel[0]) + rel[0]
+                orient = (turn * Rotation.from_rotvec(orient)).as_rotvec()
+
             trans = wilor_cam_to_pinhole_trans(
                 pred_cam=pred_cam[t],
                 box_size=float(box_size[t]),
-                kpts_3d_rel=k3d_rel[t],
+                kpts_3d_rel=rel,
                 kpts_2d_wilor=k2d_wilor[t],
                 K=K32,
+                off_axis=off_axis,
             )
-            j3d = (k3d_rel[t] + trans[None, :]).astype(np.float32)
+            j3d = (rel + trans[None, :]).astype(np.float32)
             j2d = project(j3d, K32)
 
-            mano_pose[t, :3] = go[t]
+            mano_pose[t, :3] = orient
             mano_pose[t, 3:] = hp[t]
             mano_betas[t] = betas[t]
             mano_trans[t] = trans.astype(np.float32)
@@ -397,6 +432,7 @@ class WiLoRExtractor(PoseExtractor):
         rescale_factor: float = 2.5,
         persistent: bool = True,
         timeout_s: float = 300.0,
+        off_axis: bool = False,
     ) -> None:
         self.wilor_root = Path(wilor_root)
         self.python_bin = Path(python_bin)
@@ -409,6 +445,8 @@ class WiLoRExtractor(PoseExtractor):
         self.rescale_factor = float(rescale_factor)
         self.persistent = bool(persistent)
         self.timeout_s = float(timeout_s)
+        # Correct orientation and depth of hands away from the image centre.
+        self.off_axis = bool(off_axis)
 
         self._proc: subprocess.Popen[str] | None = None
         self.last_conf_by_side: dict[str, np.ndarray] | None = None
@@ -416,6 +454,8 @@ class WiLoRExtractor(PoseExtractor):
         self.last_visual_by_side: dict[str, np.ndarray] | None = None
         # (T, 3) camera-frame wrists in StableHand's proposal convention (NaN if undetected).
         self.last_upstream_wrist_by_side: dict[str, np.ndarray] | None = None
+        # Hands without the off-axis correction, which StableHand was trained on.
+        self.last_uncorrected_hands: dict[str, HandTrack] | None = None
         atexit.register(self.close)
 
     def _worker_env(self) -> dict[str, str]:
@@ -533,11 +573,12 @@ class WiLoRExtractor(PoseExtractor):
             with np.load(out_path) as z:
                 raw = {k: z[k] for k in z.files}
 
-        ann, confs = pack_wilor_arrays_to_annotations(
-            raw=raw,
-            K=K,
-            frame_indices=clip.annotations.frame_indices,
-            timestamps=clip.annotations.timestamps,
+        frame_indices, timestamps = clip.annotations.frame_indices, clip.annotations.timestamps
+        ann, confs = pack_wilor_arrays_to_annotations(raw, K, frame_indices, timestamps, self.off_axis)
+        self.last_uncorrected_hands = (
+            pack_wilor_arrays_to_annotations(raw, K, frame_indices, timestamps)[0].hands
+            if self.off_axis
+            else ann.hands
         )
         self.last_conf_by_side = confs
         self.last_upstream_wrist_by_side = wilor_wrist_upstream(raw, K, W, H)

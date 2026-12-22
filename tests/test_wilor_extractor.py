@@ -19,6 +19,7 @@ from robot.extractors.wilor import (
     DEFAULT_WILOR_PYTHON,
     DEFAULT_WILOR_ROOT,
     flip_left_hand_mano,
+    off_axis_turn,
     pack_wilor_arrays_to_annotations,
     wilor_cam_to_pinhole_trans,
     wilor_wrist_upstream,
@@ -196,6 +197,43 @@ def test_pack_wilor_arrays_missing_hand_masking():
         assert np.isfinite(rh.mano_trans[t]).all()
         np.testing.assert_allclose(rh.joints_2d[t], project(rh.joints_3d[t], K), atol=1e-4)
         assert np.isclose(confs["right"][t], 0.85)
+
+
+def test_off_axis_recovers_hand_seen_by_a_camera_aimed_at_it():
+    """A small hand far off-centre, predicted as WiLoR would: relative to its own camera ray."""
+    K = np.array([[900.0, 0, 640], [0, 900.0, 360], [0, 0, 1]], dtype=np.float32)
+    ray = np.array([0.45, -0.25, 1.0])
+    true = np.random.default_rng(0).normal(0, 0.004, (21, 3))
+    true += ray * 0.6 - true.mean(axis=0)
+    k2d = project(true, K)
+    turn = off_axis_turn(k2d, K)
+    np.testing.assert_allclose(turn.apply([0, 0, 1]), ray / np.linalg.norm(ray), atol=1e-3)
+
+    seen = turn.inv().apply(true - true[0])  # orientation in the crop's own view
+    # Apparent size: geometric mean of the radial and tangential magnification.
+    centre = true.mean(axis=0)
+    J = np.array([[1, 0, -ray[0]], [0, 1, -ray[1]]]) * 900.0 / centre[2]
+    u = ray / np.linalg.norm(ray)
+    a = np.cross(u, [0, 1, 0]) / np.linalg.norm(np.cross(u, [0, 1, 0]))
+    scale = np.sqrt(abs(np.linalg.det(J @ np.stack([a, np.cross(u, a)], axis=1))))
+    raw = {}
+    for side in HAND_SIDES:
+        raw |= {
+            f"{side}_valid": np.array([side == "right"]),
+            f"{side}_global_orient": np.zeros((1, 3)),
+            f"{side}_hand_pose": np.zeros((1, 45)),
+            f"{side}_betas": np.zeros((1, 10)),
+            f"{side}_kpts_3d_rel": seen[None],
+            f"{side}_kpts_2d_wilor": k2d[None],
+            f"{side}_pred_cam": np.array([[2.0, 0, 0]]),
+            f"{side}_box_size": np.array([scale]),  # 2 f / (box * s) = f / scale
+        }
+    pack = lambda on: pack_wilor_arrays_to_annotations(raw, K, np.arange(1), np.zeros(1), off_axis=on)[0].hands["right"]
+    fixed, plain = pack(True), pack(False)
+    np.testing.assert_allclose(fixed.joints_3d[0], true, atol=5e-4)
+    np.testing.assert_allclose(fixed.mano_pose[0, :3], turn.as_rotvec(), atol=1e-6)
+    np.testing.assert_allclose(fixed.joints_3d[0, 0] - fixed.mano_trans[0], seen[0], atol=1e-6)
+    assert np.linalg.norm(plain.joints_3d[0] - true, axis=1).mean() > 0.02
 
 
 def test_wilor_wrist_upstream_matches_stock_full_image_translation():

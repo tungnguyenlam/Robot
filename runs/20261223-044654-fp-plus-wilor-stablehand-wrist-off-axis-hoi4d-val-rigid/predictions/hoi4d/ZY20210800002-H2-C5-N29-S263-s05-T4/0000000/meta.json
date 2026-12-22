@@ -1,0 +1,129 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "hoi4d",
+    "sequence_id": "ZY20210800002-H2-C5-N29-S263-s05-T4",
+    "video_path": "HOI4D_release/ZY20210800002/H2/C5/N29/S263/s05/T4/align_rgb/image.mp4",
+    "fps": 15.0,
+    "num_frames": 300,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 20.0,
+    "intrinsics": [
+      [
+        1081.093,
+        0.0,
+        946.30673
+      ],
+      [
+        0.0,
+        1083.1124,
+        526.07047
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "has_hand_pose": true,
+    "has_object_pose": true,
+    "has_camera_pose": true,
+    "has_actions": true,
+    "tags": {
+      "rel": "ZY20210800002/H2/C5/N29/S263/s05/T4",
+      "device": "ZY20210800002",
+      "human": "H2",
+      "category": "C5",
+      "category_name": "Bottle",
+      "rigid": true,
+      "instance": "N29",
+      "scene": "S263",
+      "layout": "s05",
+      "task": "T4",
+      "hands": [
+        "right"
+      ]
+    },
+    "modalities": [
+      "rgb",
+      "intrinsics",
+      "hand_pose",
+      "object_pose",
+      "object_box",
+      "camera_pose",
+      "actions",
+      "depth",
+      "seg",
+      "scene",
+      "mesh",
+      "contact"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      1081.093017578125,
+      0.0,
+      946.3067016601562
+    ],
+    [
+      0.0,
+      1083.1124267578125,
+      526.0704956054688
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [
+    {
+      "object_id": "1",
+      "label": "bottleddrinks",
+      "mesh_path": "HOI4D_CAD_Model_for_release/rigid/Bottle/029.obj"
+    }
+  ],
+  "actions": [
+    {
+      "start_s": 0.0,
+      "end_s": 1.418,
+      "label": "rest",
+      "verb": "rest",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 1.418,
+      "end_s": 3.662,
+      "label": "Reachout",
+      "verb": "reachout",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 3.662,
+      "end_s": 4.189,
+      "label": "Grasp",
+      "verb": "grasp",
+      "noun": null,
+      "extra": {}
+    },
+    {
+      "start_s": 4.189,
+      "end_s": 5.437585365853659,
+      "label": "Pickup",
+      "verb": "pickup",
+      "noun": null,
+      "extra": {}
+    }
+  ],
+  "imu_frame": null
+}

@@ -1,0 +1,67 @@
+{
+  "schema": "egoformat-v1.1",
+  "source": {
+    "dataset": "ego4d",
+    "sequence_id": "b493e8e3-4e18-4480-8e63-c21e25bf99f7",
+    "video_path": "v2/full_scale/b493e8e3-4e18-4480-8e63-c21e25bf99f7.mp4",
+    "fps": 30.0,
+    "num_frames": 2398,
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 79.93333333333334,
+    "intrinsics": null,
+    "has_hand_pose": false,
+    "has_object_pose": false,
+    "has_camera_pose": false,
+    "has_actions": true,
+    "tags": {
+      "part": "full_scale",
+      "scenario": "Baker",
+      "scenarios": [
+        "Baker"
+      ],
+      "device": "GoPro Hero Black 7",
+      "source": "unict",
+      "split_fho": "val",
+      "size_mb": 13,
+      "num_actions": 107,
+      "num_narrations": 70,
+      "num_fho": 37,
+      "num_contact_frames": 26
+    },
+    "modalities": [
+      "rgb",
+      "actions",
+      "hand_box",
+      "object_box",
+      "keyframes"
+    ]
+  },
+  "num_frames": 64,
+  "frame_size": null,
+  "frame_format": null,
+  "K": [
+    [
+      960.0,
+      0.0,
+      960.0
+    ],
+    [
+      0.0,
+      960.0,
+      540.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "depth": false,
+  "seg": false,
+  "audio_sr": null,
+  "meshes": null,
+  "objects": [],
+  "actions": [],
+  "imu_frame": null
+}

@@ -10,6 +10,9 @@
 > **Rerun 2026-12-23:** every StableHand number below was redone after fixing its inputs and finger decoding
 > ([STABLEHAND_INPUTS.md](STABLEHAND_INPUTS.md)), and `wilor_stablehand_wrist` (WiLoR's hand on StableHand's wrist)
 > was added. WiLoR and FoundationPose numbers are unchanged. F1, F2 and F5 changed; see §5.
+>
+> **Same day, second pass:** WiLoR has a correctable error for hands away from the image centre. Results with the
+> `off_axis` option are in §3.1b; every other table is without it. §7 tests how much contact can fix.
 
 ## 1. Executive Summary
 
@@ -79,6 +82,29 @@ Source reports: [`wilor`](../runs/20261206-172142-wilor-hoi4d-val/report.md) ·
 [`wilor_stablehand`](../runs/20261223-015724-wilor-stablehand-hoi4d-val-fixed/report.md) ·
 [`wilor_stablehand_wrist`](../runs/20261223-022003-wilor-stablehand-wrist-hoi4d-val/report.md) ·
 [`stablehand`](../runs/20261223-023543-stablehand-hoi4d-smoke-oracle-fixed/report.md)
+
+### 3.1b With WiLoR's off-centre error corrected (`off_axis`, off by default)
+
+WiLoR predicts each hand as if it were at the image centre. Correcting orientation and depth for that needs no ground
+truth ([WILOR_OFF_AXIS.md](WILOR_OFF_AXIS.md)). Plain `wilor_stablehand` is unchanged, because it must be fed uncorrected hands.
+
+| | MPJPE | Wrist | Penetration | Contact F1 | Jitter | EPIC in mask | Ego4D in box | F1 with FoundationPose |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `wilor` | 47.9 | 54.2 | 3.27 | **0.733** | 3.52 | 60.6% | 78.8% | 0.542 |
+| `wilor`, `off_axis` | **44.0** | **49.2** | 3.84 | 0.729 | 3.61 | **64.2%** | **81.1%** | **0.617** |
+| `wilor_stablehand_wrist` | 53.6 | 55.0 | 3.67 | 0.714 | **1.91** | 44.9% | 62.2% | 0.584 |
+| `wilor_stablehand_wrist`, `off_axis` (anchored) | 48.3 | 50.7 | 2.53 | 0.722 | 2.05 | 54.9% | 67.8% | 0.527 |
+
+WiLoR's sideways wrist error falls from 22 to 9 mm. Its depth error stays at 48 mm, so F3 is now nearly the whole problem.
+
+Reports: [`wilor`](../runs/20261223-041250-wilor-off-axis-hoi4d-val/report.md) ·
+[wrist mode](../runs/20261223-041718-wilor-stablehand-wrist-off-axis-hoi4d-val/report.md) ·
+FoundationPose [`wilor`](../runs/20261223-044654-fp-plus-wilor-off-axis-hoi4d-val-rigid/report.md),
+[wrist mode](../runs/20261223-044654-fp-plus-wilor-stablehand-wrist-off-axis-hoi4d-val-rigid/report.md) ·
+EPIC [`wilor`](../runs/20261223-043715-wilor-off-axis-epic-qual/report.md),
+[wrist mode](../runs/20261223-043715-wilor-stablehand-wrist-off-axis-epic-qual/report.md) ·
+Ego4D [`wilor`](../runs/20261223-043903-wilor-off-axis-ego4d-qual/report.md),
+[wrist mode](../runs/20261223-043903-wilor-stablehand-wrist-off-axis-ego4d-qual/report.md).
 
 ### 3.2 Breakdown by situation (`hoi4d_val`)
 
@@ -175,7 +201,7 @@ Rechecked 2026-12-23 against the fixed StableHand and the true hands.
 |---|---|---|---|---|
 | **F1** | **Penetration in contact and under occlusion** | **Mostly not, for WiLoR.** Yes for StableHand, but as a depth problem | The "55x jump in contact" also appears in the true hands (0.01 → 5.47 mm; WiLoR 0.10 → 6.01), and they too penetrate articulated objects about twice as much as rigid ones. WiLoR's excess is 0.5 mm in contact and 3.0 mm occluded (54 frames only). StableHand: 9.07 and 12.23 mm, from its 29 mm depth bias (§3.2b). | A plain penetration loss is a weak target, and floating hands satisfy it. Score penetration relative to the true hands, always together with Contact F1. |
 | **F2** | **StableHand moves hands off the grasp** | **Yes, about half as large** | MPJPE +11.4 mm (was +22.6), Contact F1 -0.058 (was -0.083); wrist mode +5.8 mm and -0.019. The old `Bowl f=40` example shrank from 79 to 32 mm (WiLoR 19). Removing the depth bias does not recover Contact F1. | Object-aware conditioning is still justified. Quote the new numbers. |
-| **F3** | **Depth from a single camera** | **Yes, and it is the main one** | WiLoR's wrist is about 48 mm off along the camera ray and 21 mm sideways. Putting its hand on the true wrist raises Contact F1 from 0.73 to 0.87. | Make wrist depth, anchored by the object and contact, the first thing the graph has to improve. |
+| **F3** | **Depth from a single camera** | **Yes, and it is the main one** | WiLoR's wrist is about 48 mm off along the camera ray and 21 mm sideways. Putting its hand on the true wrist raises Contact F1 from 0.73 to 0.87. With `off_axis` the sideways part drops to 9 mm and depth stays at 48 (§3.1b). | Make wrist depth, anchored by the object and contact, the first thing the graph has to improve. |
 | **F4** | **Ghost hands and out-of-frame drift** | **Yes, unchanged** | StableHand outputs 1,506 hand-frames with no annotated hand (WiLoR: 33), 1,473 of them where WiLoR saw nothing. Out-of-frame MPJPE 112 mm (41 frames). | Partly our own choice: the wrapper keeps a hand for the whole clip after one detection. Try masking first, before building it into the graph. |
 | **F5** | **Camera motion and left/right swaps in the wild** | **Drift yes, cause unproven.** Swaps unchanged (they come from WiLoR) | Shift from WiLoR is still 44–139 px (EPIC) and 36–248 px (Ego4D). But on HOI4D, removing the true camera path left the shift the same (45 vs 44 px; 59 vs 55 px on the 7 clips where the camera turns 15° or more) and Contact F1 at 0.69 vs 0.67. | Do not assume SLAM/VGGT cameras will fix it. HOI4D moves less than EPIC or Ego4D, so test on a few clips with estimated cameras first. |
 | **F6** | **Dataset and evaluation caveats** | **Yes, plus a new one** | Knife object-pose offset and VISOR gloves are unaffected. New: true HOI4D hands overlap the object models by 2.7 mm on average, 5.5 mm in contact. | Report true-hand penetration next to every model's. |
@@ -200,3 +226,32 @@ $PY scripts/eval_baseline.py --use-cache runs/20261223-023721-fp-plus-wilor-stab
 ```
 
 Open follow-ups: (1) the evaluator's RRE is not symmetry-aware, so report ADD-S, or add symmetry-aware RRE for Bottle/Bowl/Mug/Knife; (2) ToyCar rotation failures (median 98°) are worth a visual check in the viewer.
+
+---
+
+## 7. How much wrist error can contact remove? (input to the Month 3 design)
+
+`scripts/contact_wrist_test.py` keeps WiLoR's hand and only moves it, using the **true** object pose and **true** contact
+labels. These are upper limits: predicted contact and objects will do worse. Average wrist error on `hoi4d_val` in mm;
+"contact" is per frame (1,052 of 1,920 hand-frames), "all" is averaged per clip like the 54 mm headline.
+
+| What is known | Contact | All | Contact, `off_axis` | All, `off_axis` |
+|---|---:|---:|---:|---:|
+| Nothing (WiLoR) | 60.0 | 54.2 | 54.6 | 49.2 |
+| The object, not the contact | 59.7 | 54.1 | 54.8 | 49.2 |
+| This hand touches this object | 55.4 | 51.6 | 49.0 | 46.1 |
+| **Which parts of the hand touch** | **43.9** | **45.9** | **33.1** | **38.3** |
+| Also where on the object (uses the true hand) | 39.3 | 43.9 | 27.4 | 35.6 |
+| Best possible shift (uses the true hand) | 26.0 | 37.4 | 17.3 | 30.9 |
+
+- **Which parts touch** removes 27% of the contact-frame error (95% CI 15 to 39), or 39% (26 to 52) after `off_axis`.
+- **A yes/no contact label is not enough:** 8% (-1 to 17) and 10% (0 to 21). About half of WiLoR's hands already
+  overlap the object while in the wrong place, and many depths along the ray would touch it.
+- **Together with `off_axis`, 54.2 becomes 38.3 mm.** So the graph should predict contact per hand part, not per hand.
+- One shift fitted to a whole clip is worse than fitting each frame (parts, `off_axis`: 41.0 against 33.1 mm in contact).
+- Shifting cannot fix rotation: even the best shift leaves 26 mm, or 17 mm after `off_axis`.
+- **Caveats.** Contact labels come from object boxes; in 18% of "contact" frames the true hand is over 5 mm from the mesh.
+  Expected error sizes (60 mm depth, 25 mm sideways) were set from this same split. A touch tolerance of 3 or 20 mm instead
+  of 10 gives 45.2 and 45.9 mm for "parts" (43.9 here), so the conclusion does not depend on it.
+
+Data: `runs/20261223-contact-wrist-test/{base,base-tol3,base-tol20,off-axis}/contact_wrist_test.json`.

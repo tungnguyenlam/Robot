@@ -298,6 +298,31 @@ def test_keep_proposal_hands_only_where_detected():
     assert r.valid.all() and not out["left"].valid.any()
 
 
+def test_stablehand_gets_uncorrected_hands_and_keeps_corrected_ones():
+    T = 3
+    def track(offset):
+        hands = {s: HandTrack.empty(s, T) for s in HAND_SIDES}
+        hands["right"].valid[:] = True
+        hands["right"].joints_3d[:] = offset
+        hands["right"].mano_trans[:] = offset
+        return hands
+    corrected, uncorrected = track(0.5), track(0.4)
+
+    class Fake(PoseExtractor):
+        name = "fake"
+        last_uncorrected_hands = uncorrected
+        last_upstream_wrist_by_side = {"left": np.full((T, 3), np.nan), "right": np.full((T, 3), 0.45)}
+
+        def extract(self, clip):
+            return Annotations(frame_indices=np.arange(T), timestamps=np.arange(T) / 15.0, hands=corrected, objects=[], T_world_cam=None)
+
+    ext = StableHandExtractor(proposal_mode="extractor", proposal_extractor=Fake())
+    clip = type("C", (), {"annotations": Fake().extract(None)})()
+    fed, _ = ext._resolve_proposals(clip)
+    np.testing.assert_allclose(fed["right"].joints_3d, 0.45, atol=1e-6)
+    assert ext._own_hands is corrected
+
+
 def test_anchor_to_wrists_removes_constant_offset_only():
     K = np.array([[900.0, 0, 640], [0, 900.0, 360], [0, 0, 1]])
     T = 5

@@ -1,0 +1,10 @@
+{
+  "hands_dir": "/home/nguyenlt/Programming/Robot/runs/20261223-041718-wilor-stablehand-wrist-off-axis-hoi4d-val/predictions",
+  "objects_dir": "/home/nguyenlt/Programming/Robot/runs/20261214-132435-foundationpose-hoi4d-val-rigid/predictions",
+  "out_dir": "/home/nguyenlt/Programming/Robot/runs/20261223-044654-fp-plus-wilor-stablehand-wrist-off-axis-hoi4d-val-rigid/predictions",
+  "intersection_only": true,
+  "total_written": 30,
+  "merged_both": 30,
+  "hands_only": 0,
+  "objects_only": 0
+}

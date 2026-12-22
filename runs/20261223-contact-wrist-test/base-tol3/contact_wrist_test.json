@@ -1,0 +1,465 @@
+{
+ "wilor_run": "runs/20261222-155743-wilor-hoi4d-val-5060ti",
+ "tolerance_m": 0.003,
+ "turn": false,
+ "facts": {
+  "ray_mm": 52.16899125063224,
+  "side_mm": 22.708642034729987,
+  "true_hand_off_mesh_pct": 17.775665399239543,
+  "wilor_already_touching_pct": 50.38022813688213,
+  "ray_misses_object_pct": 17.96577946768061,
+  "true_hand_moves_mm": 26.45604308461221
+ },
+ "variants": {
+  "WiLoR": {
+   "contact_wrist_mm": 60.00404516491691,
+   "contact_wrist_median_mm": 48.97493002922486,
+   "removed_pct": 0.0,
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "contact_mpjpe_mm": 49.96033480899258,
+   "wrist_true_labels_mm": 60.78228982535248,
+   "frames_better_pct": 0.0,
+   "all_wrist_mm": 55.852418029729066,
+   "mpjpe_mm": 47.8560907186895,
+   "rte_mm": 54.1733093013594,
+   "penetration_mm": 3.265990831107926,
+   "contact_f1": 0.7329746034232943,
+   "jitter": 3.5199529508009646
+  },
+  "touch: slide": {
+   "contact_wrist_mm": 59.996844103983506,
+   "contact_wrist_median_mm": 47.81834249854487,
+   "removed_pct": 0.01200095912469168,
+   "ci95": [
+    -14.396078356255058,
+    12.197285629171475
+   ],
+   "contact_mpjpe_mm": 53.92299295240618,
+   "wrist_true_labels_mm": 58.65276770559056,
+   "frames_better_pct": 44.67680608365019,
+   "all_wrist_mm": 55.848472448425966,
+   "mpjpe_mm": 49.55791729922431,
+   "rte_mm": 54.09607417726645,
+   "penetration_mm": 1.4314472766932633,
+   "contact_f1": 0.866519093245699,
+   "jitter": 5.658412396136187
+  },
+  "touch: slide + spread": {
+   "contact_wrist_mm": 59.996844103983506,
+   "contact_wrist_median_mm": 47.81834249854487,
+   "removed_pct": 0.01200095912469168,
+   "ci95": [
+    -14.396078356255058,
+    12.197285629171475
+   ],
+   "contact_mpjpe_mm": 53.92299295240618,
+   "wrist_true_labels_mm": 58.65276770559056,
+   "frames_better_pct": 44.67680608365019,
+   "all_wrist_mm": 57.5518009016671,
+   "mpjpe_mm": 50.29285699342359,
+   "rte_mm": 56.16227833137355,
+   "penetration_mm": 1.428955614006223,
+   "contact_f1": 0.8291047909225923,
+   "jitter": 5.238895814738842
+  },
+  "touch: slide, 5 mm overlap": {
+   "contact_wrist_mm": 57.10173120772567,
+   "contact_wrist_median_mm": 45.273287065078755,
+   "removed_pct": 4.836863830120841,
+   "ci95": [
+    -8.745997822532194,
+    16.97241778304742
+   ],
+   "contact_mpjpe_mm": 50.78517613711081,
+   "wrist_true_labels_mm": 54.26821013933381,
+   "frames_better_pct": 44.961977186311785,
+   "all_wrist_mm": 54.262191840684686,
+   "mpjpe_mm": 48.104605276845085,
+   "rte_mm": 52.794042829978046,
+   "penetration_mm": 3.0341481873795417,
+   "contact_f1": 0.8940829361111966,
+   "jitter": 5.428371254930024
+  },
+  "touch: slide, 5 mm overlap + spread": {
+   "contact_wrist_mm": 57.10173120772567,
+   "contact_wrist_median_mm": 45.273287065078755,
+   "removed_pct": 4.836863830120841,
+   "ci95": [
+    -8.745997822532194,
+    16.97241778304742
+   ],
+   "contact_mpjpe_mm": 50.78517613711081,
+   "wrist_true_labels_mm": 54.26821013933381,
+   "frames_better_pct": 44.961977186311785,
+   "all_wrist_mm": 57.61121026753092,
+   "mpjpe_mm": 51.62175797754155,
+   "rte_mm": 56.98203671223653,
+   "penetration_mm": 3.074273526100496,
+   "contact_f1": 0.8418072604604672,
+   "jitter": 5.044543192815637
+  },
+  "touch: slide, best of all touching depths (ceiling)": {
+   "contact_wrist_mm": 42.24275712546837,
+   "contact_wrist_median_mm": 35.326990414411355,
+   "removed_pct": 29.600151107534302,
+   "ci95": [
+    17.862038835858083,
+    40.90187490890636
+   ],
+   "contact_mpjpe_mm": 43.109333576079436,
+   "wrist_true_labels_mm": 36.492641024777114,
+   "frames_better_pct": 61.59695817490495,
+   "all_wrist_mm": 46.12071229144788,
+   "mpjpe_mm": 44.43927079550905,
+   "rte_mm": 45.81965668719142,
+   "penetration_mm": 3.023181147325404,
+   "contact_f1": 0.9084570381129722,
+   "jitter": 5.081687598563054
+  },
+  "touch: slide, best of all touching depths (ceiling) + spread": {
+   "contact_wrist_mm": 42.24275712546837,
+   "contact_wrist_median_mm": 35.326990414411355,
+   "removed_pct": 29.600151107534302,
+   "ci95": [
+    17.862038835858083,
+    40.90187490890636
+   ],
+   "contact_mpjpe_mm": 43.109333576079436,
+   "wrist_true_labels_mm": 36.492641024777114,
+   "frames_better_pct": 61.59695817490495,
+   "all_wrist_mm": 48.41024786199856,
+   "mpjpe_mm": 47.74047294576792,
+   "rte_mm": 49.542753925525865,
+   "penetration_mm": 3.0648240508003237,
+   "contact_f1": 0.8555581054556868,
+   "jitter": 4.652501948419067
+  },
+  "object only: fit": {
+   "contact_wrist_mm": 60.24422318020796,
+   "contact_wrist_median_mm": 48.82280495016499,
+   "removed_pct": -0.40026970620219426,
+   "ci95": [
+    -6.291554688109169,
+    5.60760080446131
+   ],
+   "contact_mpjpe_mm": 52.09827115270376,
+   "wrist_true_labels_mm": 61.349606642169874,
+   "frames_better_pct": 17.870722433460077,
+   "all_wrist_mm": 55.98401556727395,
+   "mpjpe_mm": 48.79000114273616,
+   "rte_mm": 54.320698132649476,
+   "penetration_mm": 1.8030050390383836,
+   "contact_f1": 0.7221836741703274,
+   "jitter": 4.223475491248821
+  },
+  "object only: fit + spread": {
+   "contact_wrist_mm": 60.24422318020796,
+   "contact_wrist_median_mm": 48.82280495016499,
+   "removed_pct": -0.40026970620219426,
+   "ci95": [
+    -6.291554688109169,
+    5.60760080446131
+   ],
+   "contact_mpjpe_mm": 52.09827115270376,
+   "wrist_true_labels_mm": 61.349606642169874,
+   "frames_better_pct": 17.870722433460077,
+   "all_wrist_mm": 56.071684831491666,
+   "mpjpe_mm": 48.82994097116235,
+   "rte_mm": 54.37398105380853,
+   "penetration_mm": 1.7865989967043203,
+   "contact_f1": 0.722692474600627,
+   "jitter": 4.226535455075578
+  },
+  "touch: fit": {
+   "contact_wrist_mm": 55.74193883352524,
+   "contact_wrist_median_mm": 45.650146313175625,
+   "removed_pct": 7.103031670077531,
+   "ci95": [
+    -2.490620090849634,
+    17.370977627175836
+   ],
+   "contact_mpjpe_mm": 47.254929434490414,
+   "wrist_true_labels_mm": 53.14487783519165,
+   "frames_better_pct": 51.90114068441065,
+   "all_wrist_mm": 53.51713893565404,
+   "mpjpe_mm": 46.04599395828666,
+   "rte_mm": 51.76928063157645,
+   "penetration_mm": 2.1424255656215347,
+   "contact_f1": 0.9061197234374463,
+   "jitter": 5.181410300459802
+  },
+  "touch: fit + spread": {
+   "contact_wrist_mm": 55.74193883352524,
+   "contact_wrist_median_mm": 45.650146313175625,
+   "removed_pct": 7.103031670077531,
+   "ci95": [
+    -2.490620090849634,
+    17.370977627175836
+   ],
+   "contact_mpjpe_mm": 47.254929434490414,
+   "wrist_true_labels_mm": 53.14487783519165,
+   "frames_better_pct": 51.90114068441065,
+   "all_wrist_mm": 56.41642966678819,
+   "mpjpe_mm": 46.259368418078814,
+   "rte_mm": 53.341987335631394,
+   "penetration_mm": 2.170801658887061,
+   "contact_f1": 0.846701706144253,
+   "jitter": 4.535516479074634
+  },
+  "parts: fit": {
+   "contact_wrist_mm": 45.207438326657,
+   "contact_wrist_median_mm": 37.45811966372494,
+   "removed_pct": 24.65934887821726,
+   "ci95": [
+    10.789460869698281,
+    38.29575190174508
+   ],
+   "contact_mpjpe_mm": 36.09929680415796,
+   "wrist_true_labels_mm": 40.332976640711436,
+   "frames_better_pct": 67.39543726235742,
+   "all_wrist_mm": 47.745110532932486,
+   "mpjpe_mm": 40.781087820359865,
+   "rte_mm": 46.67707615541906,
+   "penetration_mm": 3.844694903773799,
+   "contact_f1": 0.9536143957853184,
+   "jitter": 5.549781726104229
+  },
+  "parts: fit + spread": {
+   "contact_wrist_mm": 45.207438326657,
+   "contact_wrist_median_mm": 37.45811966372494,
+   "removed_pct": 24.65934887821726,
+   "ci95": [
+    10.789460869698281,
+    38.29575190174508
+   ],
+   "contact_mpjpe_mm": 36.09929680415796,
+   "wrist_true_labels_mm": 40.332976640711436,
+   "frames_better_pct": 67.39543726235742,
+   "all_wrist_mm": 51.660728794143935,
+   "mpjpe_mm": 43.28807680409444,
+   "rte_mm": 50.002674581262276,
+   "penetration_mm": 3.940304412782261,
+   "contact_f1": 0.8711407184469634,
+   "jitter": 4.7126110874035865
+  },
+  "spots (ceiling)": {
+   "contact_wrist_mm": 39.88803594007139,
+   "contact_wrist_median_mm": 35.10587741797549,
+   "removed_pct": 33.52442184449078,
+   "ci95": [
+    21.913742815702648,
+    43.945567920973716
+   ],
+   "contact_mpjpe_mm": 28.757839983642988,
+   "wrist_true_labels_mm": 33.863599402921785,
+   "frames_better_pct": 76.04562737642586,
+   "all_wrist_mm": 44.830521308615786,
+   "mpjpe_mm": 37.267851283384154,
+   "rte_mm": 44.186330283837144,
+   "penetration_mm": 4.482587609899779,
+   "contact_f1": 0.9604939972294305,
+   "jitter": 4.781326958273725
+  },
+  "spots (ceiling) + spread": {
+   "contact_wrist_mm": 39.88803594007139,
+   "contact_wrist_median_mm": 35.10587741797549,
+   "removed_pct": 33.52442184449078,
+   "ci95": [
+    21.913742815702648,
+    43.945567920973716
+   ],
+   "contact_mpjpe_mm": 28.757839983642988,
+   "wrist_true_labels_mm": 33.863599402921785,
+   "frames_better_pct": 76.04562737642586,
+   "all_wrist_mm": 48.8397602320939,
+   "mpjpe_mm": 39.5632512933436,
+   "rte_mm": 47.61322669039956,
+   "penetration_mm": 4.5103420257554445,
+   "contact_f1": 0.8930824255203015,
+   "jitter": 3.9620633254456425
+  },
+  "best possible shift (ceiling)": {
+   "contact_wrist_mm": 25.986101022452292,
+   "contact_wrist_median_mm": 25.48410606882645,
+   "removed_pct": 56.69275137862571,
+   "ci95": [
+    50.549907786677366,
+    62.417081584563924
+   ],
+   "contact_mpjpe_mm": 17.229098576746715,
+   "wrist_true_labels_mm": 25.398162688938708,
+   "frames_better_pct": 93.5361216730038,
+   "all_wrist_mm": 37.21341946833699,
+   "mpjpe_mm": 31.643924204494862,
+   "rte_mm": 37.44773671330298,
+   "penetration_mm": 4.1049979181878005,
+   "contact_f1": 0.9274190120833519,
+   "jitter": 3.714357060519315
+  },
+  "best possible shift (ceiling) + spread": {
+   "contact_wrist_mm": 25.986101022452292,
+   "contact_wrist_median_mm": 25.48410606882645,
+   "removed_pct": 56.69275137862571,
+   "ci95": [
+    50.549907786677366,
+    62.417081584563924
+   ],
+   "contact_mpjpe_mm": 17.229098576746715,
+   "wrist_true_labels_mm": 25.398162688938708,
+   "frames_better_pct": 93.5361216730038,
+   "all_wrist_mm": 31.93548202692184,
+   "mpjpe_mm": 26.890031803154674,
+   "rte_mm": 32.563791156405884,
+   "penetration_mm": 4.098769256138541,
+   "contact_f1": 0.9026620021529582,
+   "jitter": 3.250555403655792
+  },
+  "true depth only (ceiling)": {
+   "contact_wrist_mm": 22.708642225105063,
+   "contact_wrist_median_mm": 20.502489604197617,
+   "removed_pct": 62.154814458438665,
+   "ci95": [
+    53.99306539923394,
+    69.36820890462927
+   ],
+   "contact_mpjpe_mm": 26.64185804495933,
+   "wrist_true_labels_mm": 23.09679075097268,
+   "frames_better_pct": 100.0,
+   "all_wrist_mm": 35.41764516895716,
+   "mpjpe_mm": 36.251725593880344,
+   "rte_mm": 35.65498338449849,
+   "penetration_mm": 3.4187255360274875,
+   "contact_f1": 0.894305355334682,
+   "jitter": 3.603028609759908
+  },
+  "true depth only (ceiling) + spread": {
+   "contact_wrist_mm": 22.708642225105063,
+   "contact_wrist_median_mm": 20.502489604197617,
+   "removed_pct": 62.154814458438665,
+   "ci95": [
+    53.99306539923394,
+    69.36820890462927
+   ],
+   "contact_mpjpe_mm": 26.64185804495933,
+   "wrist_true_labels_mm": 23.09679075097268,
+   "frames_better_pct": 100.0,
+   "all_wrist_mm": 31.01020869108272,
+   "mpjpe_mm": 33.49424651578181,
+   "rte_mm": 31.737301360122,
+   "penetration_mm": 3.404636743955772,
+   "contact_f1": 0.8773151714216575,
+   "jitter": 3.135590736287689
+  },
+  "object only: one shift per clip": {
+   "contact_wrist_mm": 67.9524476292404,
+   "contact_wrist_median_mm": 57.68399635457757,
+   "removed_pct": -13.246444373004952,
+   "ci95": [
+    -27.57409879064248,
+    0.6269387254853342
+   ],
+   "contact_mpjpe_mm": 62.251764163705985,
+   "wrist_true_labels_mm": 68.23192766196624,
+   "frames_better_pct": 23.38403041825095,
+   "all_wrist_mm": 60.207480213306305,
+   "mpjpe_mm": 53.60008695933397,
+   "rte_mm": 58.11086436928318,
+   "penetration_mm": 1.4040458979095525,
+   "contact_f1": 0.6629288419720581,
+   "jitter": 3.652609719150824
+  },
+  "object only: one shift per clip + spread": {
+   "contact_wrist_mm": 67.9524476292404,
+   "contact_wrist_median_mm": 57.68399635457757,
+   "removed_pct": -13.246444373004952,
+   "ci95": [
+    -27.57409879064248,
+    0.6269387254853342
+   ],
+   "contact_mpjpe_mm": 62.251764163705985,
+   "wrist_true_labels_mm": 68.23192766196624,
+   "frames_better_pct": 23.38403041825095,
+   "all_wrist_mm": 63.81561817198573,
+   "mpjpe_mm": 57.64025737958038,
+   "rte_mm": 61.25438266299252,
+   "penetration_mm": 1.3767918189373305,
+   "contact_f1": 0.6659449966788535,
+   "jitter": 3.5181485123457104
+  },
+  "touch: one shift per clip": {
+   "contact_wrist_mm": 81.73212976041647,
+   "contact_wrist_median_mm": 62.16198469264498,
+   "removed_pct": -36.21103299916104,
+   "ci95": [
+    -71.2375314276528,
+    -2.931656667188752
+   ],
+   "contact_mpjpe_mm": 71.66575914227853,
+   "wrist_true_labels_mm": 76.01202307711331,
+   "frames_better_pct": 33.65019011406844,
+   "all_wrist_mm": 67.75759771434653,
+   "mpjpe_mm": 57.8083589746717,
+   "rte_mm": 64.06513036523084,
+   "penetration_mm": 4.3595879217543585,
+   "contact_f1": 0.8990222139113063,
+   "jitter": 4.2668778591859
+  },
+  "touch: one shift per clip + spread": {
+   "contact_wrist_mm": 81.73212976041647,
+   "contact_wrist_median_mm": 62.16198469264498,
+   "removed_pct": -36.21103299916104,
+   "ci95": [
+    -71.2375314276528,
+    -2.931656667188752
+   ],
+   "contact_mpjpe_mm": 71.66575914227853,
+   "wrist_true_labels_mm": 76.01202307711331,
+   "frames_better_pct": 33.65019011406844,
+   "all_wrist_mm": 70.55827231713968,
+   "mpjpe_mm": 57.93018994476251,
+   "rte_mm": 65.78929177645317,
+   "penetration_mm": 4.403938726385006,
+   "contact_f1": 0.8411755379645183,
+   "jitter": 3.530033848431505
+  },
+  "parts: one shift per clip": {
+   "contact_wrist_mm": 64.31718913366423,
+   "contact_wrist_median_mm": 45.85978530813518,
+   "removed_pct": -7.188088664510772,
+   "ci95": [
+    -40.762199791541306,
+    24.537063064813086
+   ],
+   "contact_mpjpe_mm": 58.404076339042334,
+   "wrist_true_labels_mm": 57.71896330717256,
+   "frames_better_pct": 51.615969581749056,
+   "all_wrist_mm": 58.21566149593853,
+   "mpjpe_mm": 51.471252457564134,
+   "rte_mm": 55.627105976996816,
+   "penetration_mm": 5.358179948584759,
+   "contact_f1": 0.946353779758506,
+   "jitter": 4.248295803668194
+  },
+  "parts: one shift per clip + spread": {
+   "contact_wrist_mm": 64.31718913366423,
+   "contact_wrist_median_mm": 45.85978530813518,
+   "removed_pct": -7.188088664510772,
+   "ci95": [
+    -40.762199791541306,
+    24.537063064813086
+   ],
+   "contact_mpjpe_mm": 58.404076339042334,
+   "wrist_true_labels_mm": 57.71896330717256,
+   "frames_better_pct": 51.615969581749056,
+   "all_wrist_mm": 59.18453561639605,
+   "mpjpe_mm": 52.62393999430997,
+   "rte_mm": 56.27905423949559,
+   "penetration_mm": 5.438312454638535,
+   "contact_f1": 0.8806315508810045,
+   "jitter": 3.5258027007855484
+  }
+ }
+}

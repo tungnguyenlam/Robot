@@ -1,0 +1,5 @@
+split: epic_qual
+extractor: wilor
+off_axis: true
+window_len: 64
+stride: 2
