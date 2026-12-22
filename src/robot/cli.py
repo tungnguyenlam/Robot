@@ -5,6 +5,7 @@
     robot prepare --dataset epic_kitchens          # pre-parse slow modalities (EPIC IMU + VISOR)
     robot modalities                               # per-dataset modality coverage
     robot export --dataset hoi4d --limit 2 --out exports/demo --clip-len 32 --resize 512
+    robot infer --dataset hoi4d --sequence <id> --extractor wilor_stablehand
     robot viewer --host 0.0.0.0 --port 8765        # dataset web viewer
 """
 
@@ -101,6 +102,25 @@ def cmd_export(args: argparse.Namespace) -> None:
         print(f"[{k + 1}/{len(windows)}] {d}")
 
 
+def cmd_infer(args: argparse.Namespace) -> None:
+    from robot.extractors.infer import run_sequence_inference
+
+    run_sequence_inference(
+        dataset=args.dataset,
+        sequence_id=args.sequence,
+        extractor=args.extractor,
+        start=args.start,
+        max_frames=args.max_frames,
+        stride=args.stride,
+        chunk_size=args.chunk_size,
+        camera_mode=args.camera_mode,
+        device=args.device,
+        n_steps=args.n_steps,
+        t_start_mode=args.t_start_mode,
+        run_name=args.run_name,
+    )
+
+
 def cmd_viewer(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -142,6 +162,26 @@ def main(argv: list[str] | None = None) -> None:
     s.set_defaults(fn=cmd_prepare)
 
     sub.add_parser("modalities", help="which modalities each indexed dataset has").set_defaults(fn=cmd_modalities)
+
+    from robot.extractors.infer import DEFAULT_CHUNK_SIZE, SUPPORTED_CLI_EXTRACTORS
+
+    s = sub.add_parser("infer", help="run chunked pose inference on one sequence for the viewer")
+    s.add_argument("--dataset", required=True, choices=list(ADAPTERS))
+    s.add_argument("--sequence", required=True, help="sequence_id from the dataset index")
+    s.add_argument("--extractor", default="wilor_stablehand",
+                   choices=list(SUPPORTED_CLI_EXTRACTORS))
+    s.add_argument("--start", type=int, default=0, help="start frame index (inclusive)")
+    s.add_argument("--max-frames", type=int, default=None, help="max raw frames from --start (omit = full video)")
+    s.add_argument("--stride", type=int, default=1, help="frame sampling stride (1 = native fps)")
+    s.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE,
+                   help=f"frames per saved window (default {DEFAULT_CHUNK_SIZE}; 0 = single pass; "
+                        "StableHand runs each window independently)")
+    s.add_argument("--camera-mode", default="auto", choices=["auto", "oracle", "identity"])
+    s.add_argument("--device", default="cuda:0")
+    s.add_argument("--n-steps", type=int, default=20, help="StableHand diffusion steps")
+    s.add_argument("--t-start-mode", default="min_all", choices=["min_all", "min_detected"])
+    s.add_argument("--run-name", default=None, help="optional run directory suffix")
+    s.set_defaults(fn=cmd_infer)
 
     s = sub.add_parser("viewer")
     s.add_argument("--host", default="127.0.0.1")

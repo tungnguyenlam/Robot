@@ -3,129 +3,241 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>robot · dataset viewer</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <title>Robot dataset viewer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23202123'/%3E%3Cpath d='M7 11h12M7 16h18M7 21h8' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E" />
+  <script>
+    // Apply the saved theme before first paint.
+    try { const t = JSON.parse(localStorage.getItem("robot-viewer:theme")); if (t) document.documentElement.dataset.theme = t; } catch {}
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=5" />
 </head>
 <body>
+  <svg hidden>
+    <symbol id="i-list" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" /></symbol>
+    <symbol id="i-reload" viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3v4H12.5" /></symbol>
+    <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" /></symbol>
+    <symbol id="i-play" viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" /></symbol>
+    <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12" stroke-width="3" /></symbol>
+    <symbol id="i-prev" viewBox="0 0 20 20"><path d="M12.5 5l-5 5 5 5" /></symbol>
+    <symbol id="i-next" viewBox="0 0 20 20"><path d="M7.5 5l5 5-5 5" /></symbol>
+    <symbol id="i-prev2" viewBox="0 0 20 20"><path d="M10 5l-5 5 5 5M16 5l-5 5 5 5" /></symbol>
+    <symbol id="i-next2" viewBox="0 0 20 20"><path d="M4 5l5 5-5 5M10 5l5 5-5 5" /></symbol>
+    <symbol id="i-copy" viewBox="0 0 20 20"><path d="M7 7h9v9H7zM4 13V4h9" /></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" /></symbol>
+  </svg>
+
   <header class="topbar">
-    <div class="brand"><span class="logo">◎</span> robot <span class="dim">/ dataset viewer</span></div>
-    <nav id="dataset-tabs" class="tabs"></nav>
-    <div class="kbd-hint"><kbd>space</kbd> play <kbd>←</kbd><kbd>→</kbd> frame <kbd>⇧←</kbd><kbd>⇧→</kbd> 1 s <kbd>[</kbd><kbd>]</kbd> action <kbd>,</kbd><kbd>.</kbd> VISOR GT frame <kbd>v</kbd> split</div>
+    <button id="sidebar-toggle" class="icon" title="Show or hide the sequence list" aria-label="Show or hide the sequence list"><svg><use href="#i-list" /></svg></button>
+    <nav id="datasets" class="datasets" aria-label="Datasets"></nav>
+    <span id="runs-meta" class="meta"></span>
+    <button id="reload" class="btn" title="Look for new model runs and rebuild the index (Shift+R)"><svg><use href="#i-reload" /></svg>Reload</button>
+    <button id="theme" class="icon" title="Switch between light and dark" aria-label="Switch between light and dark"><svg><use href="#i-theme" /></svg></button>
+    <button id="help-open" class="icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
   </header>
 
-  <main class="layout">
-    <!-- ───────── sidebar: dataset summary + sequence browser ───────── -->
-    <aside class="sidebar">
-      <section id="dataset-card" class="card"></section>
-      <section id="pred-card" class="card pred-card" hidden></section>
-      <section class="card browser">
-        <input id="search" type="search" placeholder="Search id or tag…" autocomplete="off" />
-        <div id="filters" class="filters"></div>
-        <div class="row small"><span id="seq-count" class="dim"></span><span id="flag-legend" class="legend"></span></div>
-        <ul id="seq-list" class="seq-list"></ul>
-        <button id="load-more" class="ghost" hidden>Load more</button>
-      </section>
+  <div id="app" class="app" data-view="overview">
+    <!-- sequence list -->
+    <aside class="browser" aria-label="Sequences">
+      <div class="browser-tools">
+        <input id="search" type="search" placeholder="Search id, object or tag" aria-label="Search sequences" autocomplete="off" spellcheck="false" />
+        <div class="row">
+          <label class="check"><input id="only-runs" type="checkbox" /><span class="has-runs">With model runs</span></label>
+          <button id="filters-toggle" class="link" aria-expanded="false" aria-controls="filters">Filters</button>
+        </div>
+        <div id="filters" class="filters" hidden></div>
+      </div>
+      <p id="seq-count" class="seq-count" aria-live="polite"></p>
+      <ul id="seq-list" class="seq-list" role="listbox" aria-label="Sequences"></ul>
     </aside>
 
-    <!-- ───────── main: player ───────── -->
-    <section class="main">
-      <div id="empty" class="empty">
-        <h2>Select a sequence</h2>
-        <p class="dim">Videos stream from the data root. Overlays come from the same <code>EgoLoader</code> used in training.</p>
-      </div>
+    <!-- dataset overview, shown until a sequence is open -->
+    <main id="overview" class="overview"></main>
 
-      <div id="player" hidden>
-        <div class="seq-title">
-          <h2 id="seq-id"></h2>
-          <div id="seq-badges" class="badges"></div>
-        </div>
-        <div class="pred-bar">
-          <label class="small dim" for="pred-select">Prediction run</label>
-          <select id="pred-select" title="Overlay cached evaluation predictions">
-            <option value="">None (GT only)</option>
-          </select>
-          <span id="pred-count" class="badge">0 runs</span>
-          <span id="pred-status" class="dim small mono"></span>
-        </div>
+    <!-- player -->
+    <main id="player" class="player" hidden>
+      <header class="seq-head">
+        <h1 id="seq-title"></h1>
+        <button id="copy-id" class="seq-id" title="Copy the sequence id"><span id="seq-id"></span><svg><use href="#i-copy" /></svg></button>
+        <span id="seq-specs" class="meta"></span>
+      </header>
 
-        <div class="stage-wrap">
-          <div id="stage" class="stage">
+      <div id="stage-area" class="stage-area">
+        <div id="stage" class="stage">
+          <div id="media" class="media">
             <video id="video" preload="auto" playsinline muted></video>
-            <img id="mod-img" class="mod-img" alt="" hidden />
-            <canvas id="overlay"></canvas>
-            <div id="action-now" class="action-now"></div>
+            <img id="still" alt="" hidden />
+            <img id="mod-img" alt="" hidden />
           </div>
-          <div id="side" class="stage side" hidden>
-            <img id="side-img" class="mod-img" alt="" hidden />
-            <div id="side-note" class="side-note dim small"></div>
-            <div id="side-legend" class="side-legend small mono"></div>
-          </div>
+          <canvas id="overlay"></canvas>
+          <button id="zoom-reset" class="on-video zoom-reset" title="Reset zoom" hidden></button>
+          <div id="stage-note" class="on-video stage-note" role="status" hidden></div>
         </div>
-
-        <div class="controls">
-          <button id="play" class="icon" title="Play/pause (space)">▶</button>
-          <button id="prev" class="icon" title="Previous frame">⏮</button>
-          <button id="next" class="icon" title="Next frame">⏭</button>
-          <select id="rate" title="Playback speed">
-            <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
-          </select>
-          <button id="video-toggle" class="split-btn on" title="Show/hide the RGB video under the overlays (b)">▣ video</button>
-          <button id="split" class="split-btn" title="Show depth / masks in a separate pane next to the video (v)">⧉ split view</button>
-          <div class="readout mono"><span id="frame-no">0</span> / <span id="frame-total">0</span> · <span id="time-no">0.00</span>s</div>
-          <div class="spacer"></div>
-          <span id="overlay-note" class="dim small"></span>
-          <div id="layers" class="layers"></div>
-        </div>
-
-        <div id="timeline" class="timeline" title="Top lane: action segments · bottom lane: frames with hand (orange/cyan) / object (green) pose, or VISOR masks (purple: interpolated, white: manual GT)">
-          <div id="tl-segments" class="tl-segments"></div>
-          <div id="tl-valid" class="tl-valid"></div>
-          <div id="tl-head" class="tl-head"></div>
-        </div>
-
-        <div class="panels">
-          <section class="card">
-            <h3>Metadata</h3>
-            <table id="meta-table" class="kv mono"></table>
-          </section>
-          <section class="card">
-            <h3>Camera trajectory <span class="dim small">top-down x/z, metres</span></h3>
-            <svg id="traj" class="traj" viewBox="0 0 300 220"></svg>
-            <div id="traj-note" class="dim small"></div>
-          </section>
-          <section class="card wide">
-            <div class="row">
-              <h3>Standard clip <span class="dim small">egoformat-v1.1, what the data loader yields</span></h3>
-              <div class="spacer"></div>
-              <label class="small">frames <input id="clip-num" type="number" value="8" min="1" max="32" /></label>
-              <label class="small">fps <input id="clip-fps" type="number" value="" placeholder="native" min="1" max="60" /></label>
-              <button id="clip-run">Load clip @ playhead</button>
-            </div>
-            <div id="clip-strip" class="strip"></div>
-            <div id="clip-info" class="clip-info mono small"></div>
-          </section>
-          <section id="visor-card" class="card wide" hidden>
-            <div class="row">
-              <h3>Masks (VISOR) <span id="visor-note" class="dim small"></span></h3>
-              <div class="spacer"></div>
-              <button id="visor-prev" title="Previous manual (GT) frame (,)">◀ GT frame</button>
-              <button id="visor-next" title="Next manual (GT) frame (.)">GT frame ▶</button>
-            </div>
-            <div id="visor-names" class="visor-names small"></div>
-          </section>
-          <section id="imu-card" class="card wide" hidden>
-            <h3>IMU <span id="imu-note" class="dim small"></span></h3>
-            <canvas id="imu-plot" style="width:100%;height:160px;display:block"></canvas>
-          </section>
-          <section class="card wide">
-            <h3>Actions <span id="act-count" class="dim small"></span></h3>
-            <ul id="act-list" class="act-list"></ul>
-          </section>
+        <div id="side" class="stage side" hidden>
+          <img id="side-img" alt="Depth or segmentation for this frame" hidden />
+          <p id="side-note"></p>
+          <div id="side-legend" class="on-video side-legend" hidden>0.2 m<i></i>2.0 m</div>
         </div>
       </div>
-    </section>
-  </main>
-  <script type="module" src="/static/app.js"></script>
+
+      <div class="transport">
+        <div class="buttons">
+          <button id="back" class="icon" title="Back 1 second (Shift+←)" aria-label="Back 1 second"><svg><use href="#i-prev2" /></svg></button>
+          <button id="prev" class="icon" title="Previous frame (←)" aria-label="Previous frame"><svg><use href="#i-prev" /></svg></button>
+          <button id="play" class="icon play" title="Play or pause (Space)" aria-label="Play"><svg><use href="#i-play" /></svg></button>
+          <button id="next" class="icon" title="Next frame (→)" aria-label="Next frame"><svg><use href="#i-next" /></svg></button>
+          <button id="fwd" class="icon" title="Forward 1 second (Shift+→)" aria-label="Forward 1 second"><svg><use href="#i-next2" /></svg></button>
+        </div>
+        <label class="frame-box">Frame <input id="frame" type="number" min="0" value="0" /><span id="frame-total"></span></label>
+        <span id="time" class="time"></span>
+        <p id="caption" class="caption"></p>
+        <select id="rate" aria-label="Playback speed" title="Playback speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+        <button id="video-toggle" class="btn quiet" aria-pressed="true" title="Show or hide the video under the overlays (B)">Video</button>
+        <button id="split" class="btn quiet" aria-pressed="false" title="Show depth or segmentation next to the video (V)">Split</button>
+      </div>
+
+      <section class="timeline" aria-label="Timeline">
+        <div id="timeline" class="tl" role="slider" aria-label="Current frame" aria-valuemin="0">
+          <canvas></canvas>
+          <div class="tl-tip" hidden></div>
+        </div>
+        <div class="tl-tools">
+          <button id="tl-run" class="link" hidden>Zoom to run</button>
+          <button id="tl-fit" class="link" title="Show the whole sequence (double-click the timeline)">Show all</button>
+          <button id="tl-out" class="icon small" title="Zoom out (−)" aria-label="Zoom timeline out">−</button>
+          <button id="tl-in" class="icon small" title="Zoom in (+)" aria-label="Zoom timeline in">+</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- inspector -->
+    <aside id="inspector" class="inspector" aria-label="Inspector" hidden>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-compare" aria-controls="pane-compare" aria-selected="true">Compare</button>
+        <button role="tab" id="tab-actions" aria-controls="pane-actions" aria-selected="false">Actions</button>
+        <button role="tab" id="tab-details" aria-controls="pane-details" aria-selected="false">Details</button>
+      </div>
+      <div id="pane-compare" class="pane" role="tabpanel" aria-labelledby="tab-compare">
+        <section>
+          <h2>Model runs</h2>
+          <div id="runs"></div>
+          <button id="open-command" class="btn wide" title="Build the terminal command (C)">Run a model on this video</button>
+        </section>
+        <section>
+          <h2>Overlays</h2>
+          <div id="layers" class="layers"></div>
+        </section>
+        <section id="result" hidden></section>
+      </div>
+      <div id="pane-actions" class="pane actions-pane" role="tabpanel" aria-labelledby="tab-actions" hidden>
+        <input id="action-search" type="search" placeholder="Search actions" aria-label="Search actions" autocomplete="off" />
+        <ol id="action-list" class="action-list"></ol>
+      </div>
+      <div id="pane-details" class="pane" role="tabpanel" aria-labelledby="tab-details" hidden>
+        <section id="traj-section">
+          <h2>Camera path from above</h2>
+          <svg id="traj" class="traj" viewBox="0 0 288 180" role="img" aria-label="Camera path from above"></svg>
+          <p id="traj-note" class="note"></p>
+        </section>
+        <section id="visor-section" hidden>
+          <h2>VISOR masks</h2>
+          <p id="visor-note" class="note"></p>
+          <div class="row">
+            <button id="visor-prev" class="btn" title="Previous hand-drawn frame (,)">Previous drawn frame</button>
+            <button id="visor-next" class="btn" title="Next hand-drawn frame (.)">Next drawn frame</button>
+          </div>
+          <ul id="visor-names" class="swatches"></ul>
+        </section>
+        <section>
+          <h2>Sequence</h2>
+          <dl id="facts" class="facts"></dl>
+        </section>
+        <section>
+          <h2>Loader output</h2>
+          <p class="note">What <code>EgoLoader</code> returns for a clip that starts at the playhead.</p>
+          <div class="row">
+            <label class="inline">Frames <input id="clip-num" type="number" value="8" min="1" max="64" /></label>
+            <label class="inline">FPS <input id="clip-fps" type="number" placeholder="native" min="1" max="60" /></label>
+            <button id="clip-run" class="btn">Load clip</button>
+          </div>
+          <div id="clip-out"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- command builder -->
+  <dialog id="command" class="dialog" aria-labelledby="command-title">
+    <header>
+      <h2 id="command-title">Run a model on this video</h2>
+      <button class="icon" data-close aria-label="Close"><svg><use href="#i-close" /></svg></button>
+    </header>
+    <div class="dialog-body">
+      <fieldset id="cmd-models" class="choices"><legend>Model</legend></fieldset>
+      <fieldset class="scope">
+        <legend>Frames</legend>
+        <div id="cmd-scopes" class="segmented"></div>
+        <label class="inline">Start <input id="cmd-start" type="number" min="0" value="0" /></label>
+        <label class="inline">Count <input id="cmd-count" type="number" min="1" placeholder="all" /></label>
+      </fieldset>
+      <details>
+        <summary>More options</summary>
+        <div class="options">
+          <label>Use every nth frame <input id="cmd-stride" type="number" min="1" value="1" /></label>
+          <label>Frames per window <input id="cmd-chunk" type="number" min="0" value="128" /></label>
+          <label>Camera
+            <select id="cmd-camera">
+              <option value="auto">Dataset poses if available</option>
+              <option value="oracle">Dataset poses only</option>
+              <option value="identity">Assume a still camera</option>
+            </select>
+          </label>
+          <label>Device <input id="cmd-device" type="text" value="cuda:0" spellcheck="false" /></label>
+          <label class="check span"><input id="cmd-bg" type="checkbox" />Keep running after I disconnect (writes to runs/infer.log)</label>
+        </div>
+      </details>
+      <div class="command">
+        <div class="row"><span id="cmd-size" class="meta"></span><button id="cmd-copy" class="btn primary">Copy command</button></div>
+        <pre id="cmd-out" tabindex="0"></pre>
+      </div>
+      <ul id="cmd-warn" class="warnings" hidden></ul>
+      <p class="note">Paste it into a terminal on amdserver. When it finishes, press Reload here. Finished windows also show up while the run is still going.</p>
+      <details>
+        <summary>Command for the whole evaluation split</summary>
+        <div class="command">
+          <div class="row"><span></span><button id="cmd-copy-batch" class="btn">Copy</button></div>
+          <pre id="cmd-batch" tabindex="0"></pre>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- shortcuts -->
+  <dialog id="help" class="dialog narrow" aria-labelledby="help-title">
+    <header>
+      <h2 id="help-title">Keyboard shortcuts</h2>
+      <button class="icon" data-close aria-label="Close"><svg><use href="#i-close" /></svg></button>
+    </header>
+    <div class="dialog-body">
+      <dl class="keys">
+        <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>One frame back or forward</dd>
+        <dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>One second back or forward</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next action</dd>
+        <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous or next hand-drawn mask</dd>
+        <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom the timeline in, out, or show all</dd>
+        <dt><kbd>G</kbd></dt><dd>Hide or show the model overlay</dd>
+        <dt><kbd>B</kbd></dt><dd>Hide or show the video</dd>
+        <dt><kbd>V</kbd></dt><dd>Split view with depth or segmentation</dd>
+        <dt><kbd>C</kbd></dt><dd>Build the command to run a model</dd>
+        <dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Reload runs and indexes</dd>
+      </dl>
+      <p class="note">Scroll over the video or the timeline to zoom. Drag the video to pan once it is zoomed.</p>
+    </div>
+  </dialog>
+
+  <div id="toasts" class="toasts"></div>
+  <script type="module" src="/static/app.js?v=5"></script>
 </body>
 </html>

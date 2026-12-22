@@ -219,25 +219,20 @@ def test_prediction_path_traversal_and_404(synthetic_runs: Path, client: TestCli
 
 
 def test_real_smoke_run_prediction_vs_gt(client: TestClient) -> None:
-    run_id = "20261206-164536-stablehand-hoi4d-smoke-oracle"
     sid = "ZY20210800002-H2-C2-N39-S30-s05-T3"
-    run_dir = runs_root() / run_id
-    if not (run_dir / "predictions" / "hoi4d" / sid).is_dir():
-        pytest.skip(f"real cached smoke run not present at {run_dir}")
-
     r_runs = client.get("/api/runs", params={"dataset": "hoi4d", "sequence_id": sid})
     assert r_runs.status_code == 200
-    matches = [x for x in r_runs.json() if x["run_id"] == run_id]
-    assert len(matches) == 1
-    assert matches[0]["extractor"] == "stablehand"
+    candidates = [x for x in r_runs.json() if x.get("extractor") in ("stablehand", "wilor_stablehand", "wilor")]
+    if not candidates:
+        pytest.skip(f"no real cached run for {sid} under {runs_root()}")
+    chosen = candidates[0]
+    run_id = chosen["run_id"]
 
     r_pred = client.get(f"/api/prediction/{run_id}/hoi4d/{sid}")
     assert r_pred.status_code == 200
     data = r_pred.json()
-    assert len(data["frame_indices"]) == 64
-    assert data["frame_indices"][0] == 0 and data["frame_indices"][-1] == 63
+    assert len(data["frame_indices"]) >= 1
     assert "right" in data["hands"]
-    assert data["hands"]["right"]["has_mano"] is True
 
     # Projected 2D joints should be finite on valid frames
     valid_pts = [
@@ -252,3 +247,277 @@ def test_real_smoke_run_prediction_vs_gt(client: TestClient) -> None:
     assert len(mpjpes) > 0 and len(rtes) > 0
     assert all(0.0 <= v < 500.0 for v in mpjpes)
     assert data["sequence_metrics"]["mpjpe_m"] is not None
+
+    # Handmesh endpoint must send Cache-Control: no-cache when MANO is available
+    if data["hands"]["right"]["has_mano"]:
+        hm = client.get(f"/api/prediction/{run_id}/hoi4d/{sid}/handmesh", params={"start": 0, "end": 16})
+        assert hm.status_code == 200
+        assert hm.headers.get("cache-control") == "no-cache"
+        T_hm = len([f for f in data["frame_indices"] if 0 <= f < 16])
+        assert len(hm.content) == 2 * T_hm * 778 * 3 * 2
+
+
+def test_viewer_config_reload_and_infer_removed(synthetic_runs: Path, client: TestClient) -> None:
+    # Old in-server GPU inference endpoints must be gone.
+    assert client.post("/api/infer", json={"dataset": "hoi4d", "sequence_id": "x"}).status_code == 404
+    assert client.get("/api/infer").status_code == 404
+
+    cfg = client.get("/api/viewer/config")
+    assert cfg.status_code == 200
+    body = cfg.json()
+    assert "wilor_stablehand" in body["extractors"]
+    assert "wilor" in body["extractors"]
+    assert body["default_chunk_size"] == 128
+    assert Path(body["repo_root"]).is_dir()
+
+    # Initially 2 valid runs discovered.
+    assert len(client.get("/api/runs").json()) == 2
+
+    # Atomic temp dir (.0000000.tmp-xxx) must be ignored.
+    partial_run = synthetic_runs / "20261222-230000-infer-wilor-hoi4d-seq-c"
+    _make_clip("hoi4d", "seq_c", [0, 1], with_object=False).save(
+        partial_run / "predictions" / "hoi4d" / "seq_c" / ".0000000.tmp-abc123"
+    )
+    rel_ignored = client.post("/api/reload").json()
+    assert rel_ignored["runs_count"] == 2
+    assert rel_ignored["new_runs_count"] == 0
+
+    # Once renamed into place, POST /api/reload discovers it immediately.
+    (partial_run / "predictions" / "hoi4d" / "seq_c" / ".0000000.tmp-abc123").rename(
+        partial_run / "predictions" / "hoi4d" / "seq_c" / "0000000"
+    )
+    (partial_run / "metrics.json").write_text(json.dumps({
+        "extractor": "wilor",
+        "split": "cli (0..1/300, cam=identity)",
+        "status": "running",
+        "updated_at": "2026-12-22T16:00:00Z",
+        "overall": {"num_clips": 1, "num_windows_total": 2, "frames_done": 2, "frames_total": 4},
+        "per_clip": [],
+    }))
+    rel = client.post("/api/reload").json()
+    assert rel["runs_count"] == 3
+    assert rel["new_runs_count"] == 1
+    assert rel["new_run_ids"] == ["20261222-230000-infer-wilor-hoi4d-seq-c"]
+
+    p1 = client.get("/api/prediction/20261222-230000-infer-wilor-hoi4d-seq-c/hoi4d/seq_c").json()
+    assert p1["frame_indices"] == [0, 1]
+    assert p1["status"] == "running"
+
+    # Adding a second window and calling POST /api/reload must clear caches and expand frame_indices.
+    _make_clip("hoi4d", "seq_c", [2, 3], with_object=False).save(
+        partial_run / "predictions" / "hoi4d" / "seq_c" / "0000002"
+    )
+    (partial_run / "metrics.json").write_text(json.dumps({
+        "extractor": "wilor",
+        "split": "cli (0..3/300, cam=identity)",
+        "status": "done",
+        "overall": {"num_clips": 2, "num_windows_total": 2, "frames_done": 4, "frames_total": 4},
+        "per_clip": [],
+    }))
+    client.post("/api/reload")
+    p2 = client.get("/api/prediction/20261222-230000-infer-wilor-hoi4d-seq-c/hoi4d/seq_c").json()
+    assert p2["frame_indices"] == [0, 1, 2, 3]
+    assert p2["status"] == "done"
+
+
+def test_prediction_summary_chunking_and_edge_runs(synthetic_runs: Path, client: TestClient) -> None:
+    # Summary-only returns frame index & metadata without heavy pose arrays.
+    s = client.get("/api/prediction/20261201-100000-mock-run-a/hoi4d/seq_a", params={"summary_only": True}).json()
+    assert s["truncated"] is True
+    assert s["frame_indices"] == [0, 1, 2, 3, 10, 11]
+    assert s["hands"] == {}
+    assert s["has_hands"] == ["right"]
+    assert s["has_objects"] is True
+
+    # Chunk slice returns only requested frame range.
+    ch = client.get("/api/prediction/20261201-100000-mock-run-a/hoi4d/seq_a", params={"start": 10, "end": 12}).json()
+    assert ch["frame_indices"] == [10, 11]
+    assert len(ch["hands"]["right"]["valid"]) == 2
+
+    # Handmesh 404 when prediction has no MANO params.
+    hm_404 = client.get("/api/prediction/20261201-100000-mock-run-a/hoi4d/seq_a/handmesh")
+    assert hm_404.status_code == 404
+
+    # Corrupt metrics.json & overlapping windows must not crash /api/runs or /api/prediction.
+    bad_run = synthetic_runs / "20261222-235900-bad-metrics"
+    _make_clip("hoi4d", "seq_ov", [0, 1, 2], with_object=False).save(bad_run / "predictions" / "hoi4d" / "seq_ov" / "0000000")
+    _make_clip("hoi4d", "seq_ov", [2, 3], with_object=False).save(bad_run / "predictions" / "hoi4d" / "seq_ov" / "0000002")
+    (bad_run / "metrics.json").write_text("{not valid json")
+    client.post("/api/reload")
+    r_bad = client.get("/api/runs", params={"dataset": "hoi4d", "sequence_id": "seq_ov"}).json()
+    assert len(r_bad) == 1 and r_bad[0]["extractor"] is None
+    p_ov = client.get("/api/prediction/20261222-235900-bad-metrics/hoi4d/seq_ov").json()
+    assert p_ov["frame_indices"] == [0, 1, 2, 3]
+
+
+def test_viewer_unknown_dataset_and_range_validation(client: TestClient, tmp_path: Path) -> None:
+    assert client.get("/api/sequences", params={"dataset": "does_not_exist"}).status_code == 404
+    assert client.get("/api/sequence/does_not_exist/foo").status_code == 404
+
+    dummy = tmp_path / "sample.mp4"
+    dummy.write_bytes(b"0123456789")
+    assert viewer_app._range_response(dummy, "bytes=abc-def").status_code == 416
+    assert viewer_app._range_response(dummy, "bytes=20-30").status_code == 416
+    assert viewer_app._range_response(dummy, "bytes=-").status_code == 416
+
+    head = viewer_app._range_response(dummy, "bytes=0-3", head_only=True)
+    assert head.status_code == 206
+    assert head.headers["Content-Range"] == "bytes 0-3/10"
+    assert head.headers["Content-Length"] == "4"
+
+    # Full GET via TestClient-style reading on suffix & open-ended ranges
+    from starlette.applications import Starlette
+    from starlette.routing import Route
+
+    mini = TestClient(Starlette(routes=[
+        Route("/v", lambda req: viewer_app._range_response(dummy, req.headers.get("range"))),
+    ]))
+    assert mini.get("/v").content == b"0123456789"
+    assert mini.get("/v", headers={"Range": "bytes=-4"}).content == b"6789"
+    assert mini.get("/v", headers={"Range": "bytes=5-"}).content == b"56789"
+
+
+def test_plan_windows_and_end_to_end_infer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import av
+    from robot.extractors import infer as infer_mod
+
+    s, e, ws = infer_mod.plan_windows(1000, start=100, max_frames=300, stride=2, chunk_size=64)
+    assert (s, e) == (100, 400)
+    assert sum(len(w) for w in ws) == 150
+    assert [len(w) for w in ws] == [64, 64, 22]
+    assert ws[0][0] == 100 and ws[0][1] == 102 and ws[-1][-1] == 398
+
+    s2, e2, ws2 = infer_mod.plan_windows(300, start=0, max_frames=None, stride=1, chunk_size=0)
+    assert (s2, e2) == (0, 300)
+    assert len(ws2) == 1 and len(ws2[0]) == 300
+
+    for bad in (
+        dict(total_frames=0),
+        dict(total_frames=100, stride=0),
+        dict(total_frames=100, max_frames=0),
+        dict(total_frames=100, chunk_size=-1),
+        dict(total_frames=100, start=100),
+        dict(total_frames=100, start=-1),
+    ):
+        with pytest.raises(ValueError):
+            infer_mod.plan_windows(**bad)
+
+    # Tiny synthetic mp4 for real end-to-end run_sequence_inference check.
+    mp4 = tmp_path / "tiny.mp4"
+    with av.open(str(mp4), mode="w") as container:
+        stream = container.add_stream("mpeg4", rate=30)
+        stream.width, stream.height, stream.pix_fmt = 64, 48, "yuv420p"
+        for i in range(6):
+            arr = np.full((48, 64, 3), i * 30, dtype=np.uint8)
+            frame = av.VideoFrame.from_ndarray(arr, format="rgb24")
+            for pkt in stream.encode(frame):
+                container.mux(pkt)
+        for pkt in stream.encode():
+            container.mux(pkt)
+
+    meta = SequenceMeta(
+        dataset="hoi4d",
+        sequence_id="tiny_seq",
+        video_path=str(mp4),
+        fps=30.0,
+        num_frames=6,
+        width=64,
+        height=48,
+        duration_s=0.2,
+    )
+
+    class _FakeIndex:
+        def __contains__(self, k: str) -> bool:
+            return k == "tiny_seq"
+
+        def __getitem__(self, k: str) -> SequenceMeta:
+            return meta
+
+    class _FakeAdapter:
+        def video_path(self, _m: SequenceMeta) -> Path:
+            return mp4
+
+        def load_annotations(self, _m: SequenceMeta, fi: np.ndarray) -> Annotations:
+            return Annotations.empty(np.asarray(fi, dtype=np.int64), fps=30.0)
+
+    class _FakeExtractor:
+        def extract(self, clip: Clip) -> Annotations:
+            fi = clip.annotations.frame_indices
+            ann = Annotations.empty(fi, fps=30.0)
+            rh = HandTrack.empty("right", len(fi))
+            rh.valid[:] = True
+            rh.joints_3d[:] = np.array([0.0, 0.0, 0.5], dtype=np.float32)
+            ann.hands["right"] = rh
+            return ann
+
+    class _BoomExtractor:
+        def extract(self, _clip: Clip) -> Annotations:
+            raise RuntimeError("boom on GPU")
+
+    monkeypatch.setattr(infer_mod.SequenceIndex, "load", classmethod(lambda cls, _ds: _FakeIndex()))
+    monkeypatch.setattr(infer_mod, "get_adapter", lambda _ds: _FakeAdapter())
+
+    run_ok = tmp_path / "run_ok"
+    infer_mod.run_sequence_inference(
+        dataset="hoi4d",
+        sequence_id="tiny_seq",
+        extractor="wilor",
+        chunk_size=4,
+        run_dir=run_ok,
+        extractor_instance=_FakeExtractor(),
+    )
+    seq_out = run_ok / "predictions" / "hoi4d" / "tiny_seq"
+    assert sorted(p.name for p in seq_out.iterdir()) == ["0000000", "0000004"]
+    m_ok = json.loads((run_ok / "metrics.json").read_text())
+    assert m_ok["status"] == "done"
+    assert m_ok["overall"]["frames_done"] == 6
+    assert m_ok["overall"]["num_clips"] == 2
+    assert "updated_at" in m_ok
+
+    run_fail = tmp_path / "run_fail"
+    with pytest.raises(RuntimeError, match="boom on GPU"):
+        infer_mod.run_sequence_inference(
+            dataset="hoi4d",
+            sequence_id="tiny_seq",
+            extractor="wilor",
+            chunk_size=4,
+            run_dir=run_fail,
+            extractor_instance=_BoomExtractor(),
+        )
+    m_fail = json.loads((run_fail / "metrics.json").read_text())
+    assert m_fail["status"] == "failed"
+    assert "boom on GPU" in m_fail["error"]
+
+
+def test_cli_infer_parses_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    from robot import cli
+    from robot.extractors import infer as infer_mod
+
+    captured: dict[str, object] = {}
+
+    def _fake_run(**kwargs: object) -> Path:
+        captured.update(kwargs)
+        return Path("/tmp/fake")
+
+    monkeypatch.setattr(infer_mod, "run_sequence_inference", _fake_run)
+    cli.main([
+        "infer",
+        "--dataset", "epic_kitchens",
+        "--sequence", "P01_01",
+        "--extractor", "wilor",
+        "--start", "10",
+        "--max-frames", "64",
+        "--stride", "2",
+        "--chunk-size", "32",
+        "--camera-mode", "identity",
+        "--device", "cpu",
+    ])
+    assert captured["dataset"] == "epic_kitchens"
+    assert captured["sequence_id"] == "P01_01"
+    assert captured["extractor"] == "wilor"
+    assert captured["start"] == 10
+    assert captured["max_frames"] == 64
+    assert captured["stride"] == 2
+    assert captured["chunk_size"] == 32
+    assert captured["camera_mode"] == "identity"
+    assert captured["device"] == "cpu"

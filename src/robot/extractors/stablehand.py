@@ -659,17 +659,43 @@ with torch.no_grad():
         "q_per_frame": qpc,
     }
 
-    x_pred_ch = scheduler.sample_with_quality_schedule(
-        model,
-        shape=(1, 108, T),
-        quality_left=q_L,
-        quality_right=q_R,
-        x_proposal=proposal_dev.transpose(1, 2),
-        model_kwargs=model_kwargs,
-        num_steps=int(cfg["n_steps"]),
-        device=device,
-        q_per_dim=q_per_dim,
-    )
+    t_start_mode = cfg.get("t_start_mode", "min_all")
+    if t_start_mode == "min_detected":
+        det_h = proposal_conf_dev > 0  # (1, T, 2)
+        if det_h.any():
+            q_det = []
+            for hi in range(2):
+                mask_hi = det_h[:, :, hi]
+                if mask_hi.any():
+                    qoff = hi * 2
+                    q_det.append(qpc[:, :, qoff:qoff + 2][mask_hi])
+            t_start_val = float(torch.cat(q_det, dim=0).min().item())
+        else:
+            t_start_val = 0.0
+        t_start_val = min(max(t_start_val, 0.0), 0.95)
+        x_init = q_per_dim * proposal_dev.transpose(1, 2) + (1.0 - q_per_dim) * torch.randn((1, 108, T), device=device)
+        x_pred_ch = scheduler.sample(
+            model=model,
+            shape=(1, 108, T),
+            model_kwargs=model_kwargs,
+            num_steps=int(cfg["n_steps"]),
+            device=device,
+            x_init=x_init,
+            t_start=t_start_val,
+            quality_per_hand=torch.stack([q_L, q_R], dim=1),
+        )
+    else:
+        x_pred_ch = scheduler.sample_with_quality_schedule(
+            model,
+            shape=(1, 108, T),
+            quality_left=q_L,
+            quality_right=q_R,
+            x_proposal=proposal_dev.transpose(1, 2),
+            model_kwargs=model_kwargs,
+            num_steps=int(cfg["n_steps"]),
+            device=device,
+            q_per_dim=q_per_dim,
+        )
     x_pred = x_pred_ch.transpose(1, 2)
     pred_world = normalizer.inverse(x_pred.squeeze(0).cpu()).numpy()
     if trans_base is not None:
@@ -750,6 +776,7 @@ class StableHandExtractor(PoseExtractor):
         vggt_dir: str | Path | None = None,
         gravity_down: str | tuple[float, float, float] = "opencv",
         keep_unobserved_hands: bool = False,
+        t_start_mode: Literal["min_all", "min_detected"] = "min_all",
         timeout_s: float = 300.0,
     ) -> None:
         self.repo_root = Path(stablehand_root)
@@ -772,6 +799,7 @@ class StableHandExtractor(PoseExtractor):
         self.vggt_dir = Path(vggt_dir) if vggt_dir is not None else None
         self.gravity_down = gravity_down
         self.keep_unobserved_hands = keep_unobserved_hands
+        self.t_start_mode = t_start_mode
         self.timeout_s = float(timeout_s)
 
         if checkpoint in CHECKPOINT_PRESETS:
@@ -928,6 +956,7 @@ class StableHandExtractor(PoseExtractor):
                 "n_steps": self.n_steps,
                 "seed": self.seed,
                 "qn_sigma": list(self.qn_sigma),
+                "t_start_mode": self.t_start_mode,
                 "quality_override": self.quality_override,
             }
             proc = subprocess.run(

@@ -194,3 +194,44 @@
 - Docs: README, AGENTS, EXPERIMENTS, ARCHITECTURE and FOUNDATIONPOSE_CLOUD point to uv/CUDA. MONTH2_BASELINES and MONTH2_REPORT keep their 12-06 text, with a dated hardware note at the top.
 - `uv run pytest -q`: 63 passed, including the gated StableHand and WiLoR HOI4D smoke tests on CUDA.
 - Not done: no system CUDA toolkit (`nvcc` is missing), which local FoundationPose/nvdiffrast/pytorch3d builds need. The `vllm` conda env is still a ROCm build.
+
+## 2026-12-22 - Month 2 baseline reruns on RTX 5060 Ti (CUDA 13.0)
+- Reran all local Month 2 baselines on `amdserver` RTX 5060 Ti (CUDA 13.0, sm_120; ~9.9 GiB VRAM free with `llama-server` resident). FoundationPose was not rerun locally because `nvcc` is still missing.
+- `stablehand` oracle (`hoi4d_smoke`, 6 seqs × 64f, `47.6s`): `runs/20261222-155651-stablehand-hoi4d-smoke-oracle-5060ti` — MPJPE `44.60 mm`, PA-MPJPE `15.10 mm`, RTE `22.94 mm`, Pen `1.10 mm`, Contact F1 `0.797` (diff `0.000` vs 12-06 ROCm).
+- `wilor` (`hoi4d_val`, 45 seqs × 64f, `287.1s`): `runs/20261222-155743-wilor-hoi4d-val-5060ti` — MPJPE `47.86 mm` (`+0.006`), PA-MPJPE `8.91 mm`, RTE `54.17 mm` (`+0.015`), Pen `3.27 mm`, Contact F1 `0.733`, Recall `94.4%`.
+- `wilor_stablehand` (`hoi4d_val`, 45 seqs × 64f, `406.6s`): `runs/20261222-160240-wilor-stablehand-hoi4d-val-5060ti` — MPJPE `70.48 mm` (`-0.005`), PA-MPJPE `15.50 mm` (`+0.003`), RTE `65.84 mm` (`-0.001`), Pen `2.16 mm` (`-0.011`), Contact F1 `0.650`, Recall `100.0%`.
+- Qualitative sweeps (`epic_qual` + `ego4d_qual`, `198.2s` total on `cuda:0`):
+  - EPIC: `runs/20261222-160932-wilor-epic-qual` (in-mask `60.6%`, jitter `21.18`), `runs/20261222-160932-wilor-stablehand-epic-qual` (in-mask `41.7%`, jitter `5.13`, recall `100%`).
+  - Ego4D: `runs/20261222-161125-wilor-ego4d-qual` (in-box `78.8%`, jitter `47.35`), `runs/20261222-161125-wilor-stablehand-ego4d-qual` (in-box `58.7%`, jitter `9.55`, recall `100%`).
+- Conclusion: all local Month 2 numbers reproduce ROCm results within floating-point noise (≤0.02 mm on HOI4D, ≤0.21 px / 0.04 m/s² on in-the-wild sweeps).
+
+## 2026-12-22 - StableHand t_start ablation, J0 check, WebP sweep output
+- **#4 WebP output (`scripts/run_qualitative_sweep.py`):** Switched contact sheets from uncompressed `.png` (~3–3.5 MB) to `.webp` (`quality=82, method=6`, ~200 KB, -94%).
+- **#2 `t_start_mode` ablation (`src/robot/extractors/stablehand.py`):** Added opt-in `t_start_mode="min_all" | "min_detected"` (default `"min_all"`, baseline untouched). On `hoi4d_smoke`:
+  - `oracle` + QN: `min_all` `44.60 mm` vs `min_detected` `44.60 mm` (no change).
+  - `wilor_stablehand` + QN: `min_all` `71.27 mm` vs `min_detected` `71.31 mm` (no meaningful change).
+  - `oracle` + `quality_override=1.0` + `min_detected`: `PA-MPJPE=2.56 mm`, `MPJPE=87.37 mm`, `RTE=84.60 mm` (error vector `-J0_canon`). Subtracting `J0_canon` on input dropped `qo=1.0` clip 1 to `13.52 mm`, but broke `qo=None` (`25.92 -> 89.92 mm`), confirming the author's released `dit_arctic` + `trans_base` expects the current input packing.
+- **#1 Missing conditioning:** StableHand's README still lists data preprocessing as unreleased TODO. `StableHandExtractor` already wires `visual_feat_dir`, `scene_feat_dir`, and `depth_signal_dir`. Only `visual_feats` (1280-D WiLoR ViT) is local; `vggt_scene` (2048-D) and `depth_signal` (3-D) require VGGT-Omega (not installed).
+
+## 2026-12-22 - Viewer: inference coverage badges, model separation, web inference button
+- **Coverage status (`src/robot/viewer/app.py`, `static/app.js`):** `/api/sequences` now scans cached `runs/*/predictions/<dataset>/` and returns `has_pred`, `pred_models`, and `with_pred` count plus a `has_pred=true` filter. Sidebar shows a **`has inference`** filter chip and a cyan `N✓` / dim `no pred` badge on every sequence row (hover tooltip lists model names).
+- **Clear model separation (`index.html`, `style.css`, `app.js`):** Added `#pred-mode-pill` (`GT ONLY` vs `MODEL: <extractor>`), inline `solid = GT / dashed = Model` legend, `[model]` prefix on run selector options, and a top-right `MODEL: <extractor>` canvas watermark badge when an inference overlay is active.
+- **Run inference from web (`POST /api/infer`, `GET /api/infer/{job_id}`):** Single-GPU locked background runner defaulting to **full video length** (`max_frames=null`, optional cap in UI) for `wilor` / `wilor_stablehand` / `stablehand`. Saves standard `runs/<ts>-web-.../predictions/...` layout and auto-selects the completed run in the viewer.
+- `uv run pytest tests/test_viewer_predictions.py -q`: 4 passed; smoke-checked `/api/sequences?has_pred=true` (45/2973 HOI4D sequences covered) and `/api/infer`.
+
+## 2026-12-22 - Viewer redo: chunked CLI infer, Reload workflow, Opus 5.5 review fixes
+- **Removed in-server GPU inference (`/api/infer`)** which OOMed/hung on long EPIC/Ego4D videos; replaced with standalone chunked `uv run --project <repo> robot infer` (`src/robot/extractors/infer.py`, `src/robot/cli.py`): bounded-RAM windows (`--chunk-size 128`), `VideoReader.read`, atomic window swaps, incremental `metrics.json` with `status` (`running`/`done`/`failed`/`interrupted`), `updated_at`, and `frames_done`.
+- **Rewrote viewer backend (`src/robot/viewer/app.py`):** Added `POST /api/reload` and `GET /api/viewer/config`, cached run/coverage scan (ignoring hidden `.tmp`/`.bak` dirs), per-window prediction cache + `summary_only` and `?start=&end=` chunked prediction/handmesh endpoints (`Cache-Control: no-cache`), per-key locks instead of one global lock, strict dataset/Range/bounds checks (`404`/`416`), and `HEAD /video/...`.
+- **Rebuilt frontend (`index.html`, `style.css`, `app.js`, `render.js`, `terminal.js`):** Precision dark studio UI with topbar + mini **Reload** (`Shift+R`), collapsible sidebar & filter drawer, **Run in terminal** modal (`bash`/`fish`-safe `shellArg`, `nohup` background toggle, `--splits` fix for sweeps, all warnings shown), grouped layer pills, distinct GT (solid sky/orange) vs Model (dashed white/magenta with dark halo), offscreen-cached error sparkline & IMU plot, modal focus trap/guard, `frameFromTime` sync, and keyboard-accessible sequence list.
+- **Opus 5.5 review fixes (all applied):** Removed invalid `save_frames=False` in `Clip.save`, bounded memory for 368k-frame Ego4D runs, fixed `no-cache` handmesh header, fixed `run_qualitative_sweep.py --splits`, fixed `Math.max(...valid)` sparkline crash, fixed `fish`/`bash` backslash quoting, per-key locking, and modal shortcut leaks.
+- Verified: `14 passed` (`test_viewer_predictions.py`, `test_visor.py`, `test_datasets.py`), `node --check` OK, `shellArg` round-trips in both `bash` and `fish`, batch `--help` OK, and live smoke `20 runs, 45 HOI4D / 8 EPIC / 8 Ego4D seqs with pred`.
+
+## 2026-12-22 - Viewer UI redesign (one screen, shared timeline)
+- Frontend only; `app.py` and every API route are unchanged. Still no build step.
+- **Layout:** one fixed screen: sequence list, video over timeline, inspector (Compare / Actions / Details). Interface is neutral grey, so saturated colour always means data. Light and dark, following the system or the toggle.
+- **Timeline (`timeline.js`):** actions, key frames, hands, object, contact, masks, model coverage, per-frame error and IMU now share one axis and playhead. It zooms (wheel, `+` `-` `0`) and replaces the separate error sparkline, IMU card and colour legend.
+- **Runs:** a table with the error (or jitter) per run instead of a dropdown of run ids. The chosen run is kept when moving between sequences.
+- **Video:** wheel zoom and drag pan with overlays staying sharp; labels no longer overlap. When the browser cannot decode a clip (HEVC in EPIC), it shows server-decoded still frames instead of black.
+- **Fixed:** `nullVISOR interpolated` text; arrow keys stop stepping after picking a run; split view leaving depth on.
+- Modules: `state`, `data`, `stage`, `render`, `timeline`, `browser`, `inspector`, `terminal`, `app`. IBM Plex Sans/Mono (OFL) are self-hosted in `static/fonts/`.
+- The previous UI was never committed; it is saved at `refs/backup/viewer-20261222` (`git checkout refs/backup/viewer-20261222 -- src/robot/viewer/static`).
