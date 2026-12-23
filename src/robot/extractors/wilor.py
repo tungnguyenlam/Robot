@@ -432,7 +432,7 @@ class WiLoRExtractor(PoseExtractor):
         rescale_factor: float = 2.5,
         persistent: bool = True,
         timeout_s: float = 300.0,
-        off_axis: bool = False,
+        off_axis: bool = True,
     ) -> None:
         self.wilor_root = Path(wilor_root)
         self.python_bin = Path(python_bin)

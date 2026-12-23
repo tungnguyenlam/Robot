@@ -180,7 +180,7 @@ def run_sequence_inference(
     n_steps: int = 20,
     t_start_mode: str = "min_all",
     anchor_wrist: bool = False,
-    off_axis: bool = False,
+    off_axis: bool | None = None,
     run_dir: Path | None = None,
     run_name: str | None = None,
     extractor_instance: Any | None = None,
@@ -190,6 +190,8 @@ def run_sequence_inference(
         extractor = DATASET_DEFAULT_EXTRACTOR.get(dataset, DEFAULT_EXTRACTOR)
     if anchor_wrist and extractor not in ("wilor_stablehand", "wilor_stablehand_wrist"):
         raise ValueError(f"anchor_wrist needs WiLoR and StableHand together, not {extractor!r}")
+    if off_axis is None:  # it helps WiLoR alone; docs/WILOR_OFF_AXIS.md
+        off_axis = extractor == "wilor"
     if off_axis and "wilor" not in extractor:
         raise ValueError(f"off_axis corrects WiLoR's hands; {extractor!r} does not use WiLoR")
     # Corrected hands do not fit StableHand's wrist path until it is anchored to them.

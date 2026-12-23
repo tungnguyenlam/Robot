@@ -997,7 +997,11 @@ class StableHandExtractor(PoseExtractor):
                             f"Unknown proposal_extractor {self.proposal_extractor!r}; "
                             f"registered: {sorted(EXTRACTORS)}"
                         )
-                    self._resolved_proposal_extractor = EXTRACTORS[self.proposal_extractor](**self.proposal_kwargs)
+                    kwargs = dict(self.proposal_kwargs)
+                    if self.proposal_extractor == "wilor":
+                        # On by default for WiLoR alone, not here: docs/WILOR_OFF_AXIS.md.
+                        kwargs.setdefault("off_axis", False)
+                    self._resolved_proposal_extractor = EXTRACTORS[self.proposal_extractor](**kwargs)
                 else:
                     self._resolved_proposal_extractor = self.proposal_extractor
             init_ann = self._resolved_proposal_extractor.extract(clip)

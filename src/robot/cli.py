@@ -184,9 +184,10 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--t-start-mode", default="min_all", choices=["min_all", "min_detected"])
     s.add_argument("--anchor-wrist", action="store_true",
                    help="shift StableHand's wrist path to WiLoR's median position (removes its constant offset)")
-    s.add_argument("--off-axis", action="store_true",
+    s.add_argument("--off-axis", action=argparse.BooleanOptionalAction, default=None,
                    help="correct WiLoR's orientation and depth for hands away from the image centre "
-                        "(turns on --anchor-wrist for wilor_stablehand_wrist)")
+                        "(default: on for wilor, off for wilor_stablehand*; turns on --anchor-wrist "
+                        "for wilor_stablehand_wrist)")
     s.add_argument("--run-name", default=None, help="optional run directory suffix")
     s.set_defaults(fn=cmd_infer)
 

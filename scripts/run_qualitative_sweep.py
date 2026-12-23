@@ -1395,7 +1395,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--ego4d-stride", type=int, default=1)
     p.add_argument("--max-sequences", type=int, default=None)
     p.add_argument("--device", default="auto", help="'auto' (cuda:0 if >=3 GiB free else cpu), 'cuda:0', or 'cpu'.")
-    p.add_argument("--off-axis", action="store_true", help="correct WiLoR for hands away from the image centre")
+    p.add_argument("--off-axis", action=argparse.BooleanOptionalAction, default=True,
+                   help="correct WiLoR (and wrist mode) for hands away from the image centre")
     args = p.parse_args(argv)
 
     device = args.device

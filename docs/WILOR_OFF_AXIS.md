@@ -1,7 +1,9 @@
 # WiLoR's off-centre error and the `off_axis` correction
 
-2026-12-23. Off by default. Turn on with `robot infer --off-axis`, `eval.extractor_kwargs.off_axis=true` (`wilor`),
-`eval.extractor_kwargs.proposal_kwargs.off_axis=true` (`wilor_stablehand*`) or `run_qualitative_sweep.py --off-axis`.
+2026-12-23. **On by default for `wilor`** (runs before this date are uncorrected unless named `off-axis`), off for
+`wilor_stablehand*` because of the FoundationPose result below. Switch it with `robot infer --off-axis/--no-off-axis`,
+`eval.extractor_kwargs.off_axis` (`wilor`) or `eval.extractor_kwargs.proposal_kwargs.off_axis` (`wilor_stablehand*`).
+`run_qualitative_sweep.py` applies it to both WiLoR and wrist mode by default; use `--no-off-axis` there to undo.
 
 ## The problem
 

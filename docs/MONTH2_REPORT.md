@@ -83,7 +83,7 @@ Source reports: [`wilor`](../runs/20261206-172142-wilor-hoi4d-val/report.md) ·
 [`wilor_stablehand_wrist`](../runs/20261223-022003-wilor-stablehand-wrist-hoi4d-val/report.md) ·
 [`stablehand`](../runs/20261223-023543-stablehand-hoi4d-smoke-oracle-fixed/report.md)
 
-### 3.1b With WiLoR's off-centre error corrected (`off_axis`, off by default)
+### 3.1b With WiLoR's off-centre error corrected (`off_axis`, now the default for `wilor`)
 
 WiLoR predicts each hand as if it were at the image centre. Correcting orientation and depth for that needs no ground
 truth ([WILOR_OFF_AXIS.md](WILOR_OFF_AXIS.md)). Plain `wilor_stablehand` is unchanged, because it must be fed uncorrected hands.

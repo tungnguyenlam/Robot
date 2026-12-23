@@ -318,3 +318,10 @@
 - **Why the orientation part alone hurt frames without contact:** two errors were cancelling. Those hands are 26 mm too near, and
   the wrong tilt pushed the wrist about 20 mm back. An early orientation-only contact run gave 36.6 mm; 38.3 replaces it.
 - What is left is depth: 48 mm along the camera ray, 9 mm sideways (was 22). 77 tests pass. Details: `docs/WILOR_OFF_AXIS.md`.
+
+## 2026-12-23 - Corrected WiLoR is now the default
+
+- User decision: keep the off-centre correction. `WiLoRExtractor(off_axis=True)` is the default, so `robot infer` and
+  `eval_baseline.py` with `wilor` use it. `--no-off-axis` gives the old behaviour.
+- `wilor_stablehand` and `wilor_stablehand_wrist` keep it off unless asked: it lowers wrist mode's Contact F1 with FoundationPose.
+- Checked: 77 tests pass; a 16-frame `robot infer` records `off_axis: true` for `wilor` and `false` for wrist mode.
